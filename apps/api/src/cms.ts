@@ -41,6 +41,9 @@ async function requireAdmin(c: Context, next: Next) {
   await next();
 }
 
+// Blog ids are uuids; anything else would make Postgres throw and the route answer 500.
+const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
 const filesBase = () => `${env.publicUrl.replace(/\/$/, '')}/files`;
 const publicPost = (p: typeof blogPosts.$inferSelect) => ({
   slug: p.slug, titleEn: p.titleEn, titleAr: p.titleAr, excerptEn: p.excerptEn, excerptAr: p.excerptAr,
@@ -143,6 +146,7 @@ export function mountCms(app: Hono<any>) {
   });
 
   app.get('/api/v1/admin/blog/:id', async (c) => {
+    if (!isUuid(c.req.param('id'))) return c.json({ error: 'not found' }, 404);
     const [p] = await db.select().from(blogPosts).where(eq(blogPosts.id, c.req.param('id')));
     return p ? c.json({ post: p }) : c.json({ error: 'not found' }, 404);
   });
@@ -164,6 +168,7 @@ export function mountCms(app: Hono<any>) {
 
   app.patch('/api/v1/admin/blog/:id', async (c) => {
     const id = c.req.param('id');
+    if (!isUuid(id)) return c.json({ error: 'not found' }, 404);
     const [cur] = await db.select().from(blogPosts).where(eq(blogPosts.id, id));
     if (!cur) return c.json({ error: 'not found' }, 404);
     let input;
@@ -179,6 +184,7 @@ export function mountCms(app: Hono<any>) {
   });
 
   app.delete('/api/v1/admin/blog/:id', async (c) => {
+    if (!isUuid(c.req.param('id'))) return c.json({ error: 'not found' }, 404);
     const [p] = await db.delete(blogPosts).where(eq(blogPosts.id, c.req.param('id'))).returning({ id: blogPosts.id, slug: blogPosts.slug });
     if (!p) return c.json({ error: 'not found' }, 404);
     await db.insert(auditLog).values({ actorUserId: userOf(c).id, action: 'cms.blog_deleted', target: p.id, detail: { slug: p.slug } });
