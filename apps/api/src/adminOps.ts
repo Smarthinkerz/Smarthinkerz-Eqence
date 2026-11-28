@@ -16,7 +16,7 @@ const startedAt = Date.now();
 // The running release, read from where the service's entry file really lives
 // (/opt/eqence/releases/<stamp>-<commit>/api/index.mjs).
 function release(): string | null {
-  try { return realpathSync(process.argv[1] ?? '').match(/releases[\/]([^\/]+)/)?.[1] ?? null; } catch { return null; }
+  try { return realpathSync(process.argv[1] ?? '').match(/releases[/]([^/]+)/)?.[1] ?? null; } catch { return null; }
 }
 
 function auditWhere(c: Context) {

@@ -10,7 +10,7 @@ const BULLET = /^(\s*)[•●▪■◦‣·⁃]\s*/;
 export function tidyText(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')
-    .replace(/ /g, ' ')
+    .replace(/\u00A0/g, ' ')
     .split('\n')
     .map((l) => l.replace(BULLET, '$1- ').replace(/[ \t]+$/, ''))
     .join('\n')
