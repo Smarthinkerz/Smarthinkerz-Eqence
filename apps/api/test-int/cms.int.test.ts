@@ -103,6 +103,17 @@ test('blog: draft is private, publish makes it public, slugs never collide', asy
   assert.equal((await call('admin', 'GET', `/api/v1/admin/blog/${a.post.id}`)).status, 404);
 });
 
+test('blog: a malformed id is a 404, not a server error, and changes nothing', async () => {
+  for (const bad of ['not-a-uuid', '1', "x' or '1'='1"]) {
+    const path = `/api/v1/admin/blog/${encodeURIComponent(bad)}`;
+    assert.equal((await call('admin', 'GET', path)).status, 404, `GET ${bad}`);
+    assert.equal((await call('admin', 'PATCH', path, { status: 'published' })).status, 404, `PATCH ${bad}`);
+    assert.equal((await call('admin', 'DELETE', path)).status, 404, `DELETE ${bad}`);
+  }
+  // A well formed id that does not exist is still a plain 404.
+  assert.equal((await call('admin', 'GET', '/api/v1/admin/blog/00000000-0000-4000-8000-000000000000')).status, 404);
+});
+
 test('blog: an outside cover URL is refused', async () => {
   const r = await call('admin', 'POST', '/api/v1/admin/blog', { titleEn: `CMS Test ${tag} cover`, coverUrl: 'https://evil.example/x.png' });
   assert.equal(r.status, 400);
