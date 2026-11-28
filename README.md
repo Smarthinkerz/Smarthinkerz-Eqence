@@ -10,21 +10,21 @@ Public site: https://www.eqence.com. API: https://api.eqence.com.
 
 ## Repository layout
 
-| Path | What it is |
-|---|---|
-| `client/` | React 19 + Vite web app: public pages (home, pricing, FAQ, blog, legal) and the signed in app under `/app` (inbox, connections, brand voice, customers, leads, sequences, billing, account and admin pages) |
-| `scripts/prerender.mjs` | Build step that writes crawler readable HTML for the public routes, plus `robots.txt`, `sitemap.xml` and `llms.txt` |
-| `api/waitlist.ts` | Vercel function behind the waitlist form (sends mail through Resend) |
-| `apps/api` | Hono API server (`api.eqence.com`): Better Auth sign in, CRM and data routes, admin CMS, public chat and demo |
-| `apps/worker` | Background worker that runs outbox jobs (ingest, draft, publish) and scheduled syncs |
-| `packages/core` | Shared business logic: pricing, CMS rules, CRM, the SmarThinkerz Hub client, parity checks |
-| `packages/db` | Drizzle schema and SQL migrations for PostgreSQL |
-| `packages/ai` | AI provider wrapper used for reply drafts, the site assistant and blog help |
-| `packages/connectors` | Review platform connectors (Judge.me today) |
-| `packages/vault` | Encrypted file store for merchant platform credentials, kept out of the database |
-| `infra/` | Deploy script, systemd units and nginx config for the API server |
-| `docs/intended-schema.md` | Design notes for the planned multi location schema (not live) |
-| `migrations/` | Older Supabase era SQL kept for reference; see `docs/intended-schema.md` |
+| Path                      | What it is                                                                                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client/`                 | React 19 + Vite web app: public pages (home, pricing, FAQ, blog, legal) and the signed in app under `/app` (inbox, connections, brand voice, customers, leads, sequences, billing, account and admin pages) |
+| `scripts/prerender.mjs`   | Build step that writes crawler readable HTML for the public routes, plus `robots.txt`, `sitemap.xml` and `llms.txt`                                                                                         |
+| `api/waitlist.ts`         | Vercel function behind the waitlist form (sends mail through Resend)                                                                                                                                        |
+| `apps/api`                | Hono API server (`api.eqence.com`): Better Auth sign in, CRM and data routes, admin CMS, public chat and demo                                                                                               |
+| `apps/worker`             | Background worker that runs outbox jobs (ingest, draft, publish) and scheduled syncs                                                                                                                        |
+| `packages/core`           | Shared business logic: pricing, CMS rules, CRM, the SmarThinkerz Hub client, parity checks                                                                                                                  |
+| `packages/db`             | Drizzle schema and SQL migrations for PostgreSQL                                                                                                                                                            |
+| `packages/ai`             | AI provider wrapper used for reply drafts, the site assistant and blog help                                                                                                                                 |
+| `packages/connectors`     | Review platform connectors (Judge.me today)                                                                                                                                                                 |
+| `packages/vault`          | Encrypted file store for merchant platform credentials, kept out of the database                                                                                                                            |
+| `infra/`                  | Deploy script, systemd units and nginx config for the API server                                                                                                                                            |
+| `docs/intended-schema.md` | Design notes for the planned multi location schema (not live)                                                                                                                                               |
+| `migrations/`             | Older Supabase era SQL kept for reference; see `docs/intended-schema.md`                                                                                                                                    |
 
 ## Requirements
 
