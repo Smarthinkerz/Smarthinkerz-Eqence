@@ -133,7 +133,7 @@ test('Leads: the buyer appears with a score; a complainer does not; stages and e
 
   const csv = await req('GET', '/api/v1/leads/export', shop);
   assert.match(csv.headers.get('content-type') ?? '', /text\/csv/);
-  const lines = (await csv.text()).replace(/^﻿/, '').trim().split('\r\n');
+  const lines = (await csv.text()).replace(/^\uFEFF/, '').trim().split('\r\n');
   assert.equal(lines[0], 'name,score,intent,stage,source,interactions,email,phone,tags,last_activity');
   assert.match(lines[1], /^'@sarah_m,92,purchase_intent,contacted,instagram,1,/, 'a name starting with @ is defused for spreadsheets');
   assert.equal(lines.length, 2);

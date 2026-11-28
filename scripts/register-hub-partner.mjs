@@ -110,7 +110,7 @@ async function api(p, { method = 'GET', token, body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
-  try { data = await r.json(); } catch {}
+  try { data = await r.json(); } catch { /* not JSON: keep data null */ }
   return { ok: r.ok, status: r.status, data };
 }
 const rowsOf = (d, key) => (Array.isArray(d) ? d : d?.[key] ?? []);
