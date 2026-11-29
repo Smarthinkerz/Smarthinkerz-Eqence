@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { voiceForm, voicePayload, type Voice } from '../../lib/brandVoice';
 import AppShell from './AppShell';
-
-interface Voice { tone: string; bannedPhrases: string[]; signature: string | null; dialectNotes: string | null; version: number }
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none text-sm';
 
@@ -11,26 +10,48 @@ export default function BrandVoice() {
 }
 
 function Body() {
-  const [tone, setTone] = useState('warm, concise, professional');
+  const [tone, setTone] = useState('');
   const [banned, setBanned] = useState('');
   const [signature, setSignature] = useState('');
   const [dialect, setDialect] = useState('');
   const [version, setVersion] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
+  // The form stays hidden until the saved voice has loaded: saving the defaults over a
+  // voice that failed to load would erase the merchant's banned phrases and signature.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
+  const load = () => {
+    setLoadError(null);
     api<{ brandVoice: Voice | null }>('/api/v1/brand-voice').then(({ brandVoice: v }) => {
-      if (!v) return;
-      setTone(v.tone); setBanned(v.bannedPhrases.join('\n')); setSignature(v.signature ?? ''); setDialect(v.dialectNotes ?? ''); setVersion(v.version);
-    });
-  }, []);
+      const f = voiceForm(v);
+      setTone(f.tone); setBanned(f.banned); setSignature(f.signature); setDialect(f.dialect); setVersion(v?.version ?? null);
+      setLoaded(true);
+    }).catch((err) => setLoadError(err instanceof Error ? err.message : 'Could not load your brand voice.'));
+  };
+  useEffect(load, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const { brandVoice } = await api<{ brandVoice: Voice }>('/api/v1/brand-voice', {
-      method: 'PUT', body: { tone, bannedPhrases: banned.split('\n'), signature, dialectNotes: dialect },
-    });
-    setVersion(brandVoice.version); setSaved(true); setTimeout(() => setSaved(false), 2500);
+    setBusy(true); setNote(null);
+    try {
+      const { brandVoice } = await api<{ brandVoice: Voice }>('/api/v1/brand-voice', {
+        method: 'PUT', body: voicePayload({ tone, banned, signature, dialect }),
+      });
+      setVersion(brandVoice.version); setNote({ ok: true, text: 'Saved' });
+      setTimeout(() => setNote((n) => (n?.ok ? null : n)), 2500);
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save. Please try again.' });
+    } finally { setBusy(false); }
+  }
+
+  if (!loaded) {
+    return loadError
+      ? <div role="alert" className="max-w-2xl p-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
+          {loadError} <button type="button" onClick={load} className="underline font-medium">Try again</button>
+        </div>
+      : <p className="text-gray-500">Loading…</p>;
   }
 
   return (
@@ -48,8 +69,8 @@ function Body() {
       <label className="block text-sm"><span className="font-medium text-gray-700">Signature</span>
         <input className={inputClass} placeholder="e.g. The Example Store team" value={signature} onChange={(e) => setSignature(e.target.value)} maxLength={200} /></label>
       <div className="flex items-center gap-3">
-        <button className="btn-primary text-sm px-4 py-2">Save</button>
-        {saved && <span role="status" className="text-sm text-green-700">Saved</span>}
+        <button className="btn-primary text-sm px-4 py-2" disabled={busy}>Save</button>
+        {note && <span role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-green-700' : 'text-red-700'}`}>{note.text}</span>}
       </div>
     </form>
   );
