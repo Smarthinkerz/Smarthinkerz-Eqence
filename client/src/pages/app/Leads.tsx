@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api, API_URL } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { sourceLabel } from './Inbox';
 
@@ -54,7 +56,11 @@ function Body() {
   const [stage, setStage] = useState('');
   const [data, setData] = useState<Listing | null>(null);
   const [error, setError] = useState('');
-  const load = useCallback(() => api<Listing>(`/api/v1/leads?stage=${stage}`).then(setData).catch((e) => setError(e instanceof Error ? e.message : 'Could not load')), [stage]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const load = useCallback(() => api<Listing>(`/api/v1/leads?stage=${stage}`)
+    .then((d) => { setData(d); setLoadError(null); })
+    .catch((err) => setLoadError(errorText(err, 'Could not load your leads.'))), [stage]);
+  const retry = () => { setLoadError(null); load(); };
   useEffect(() => { load(); }, [load]);
 
   async function exportCsv() {
@@ -70,7 +76,7 @@ function Body() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Export failed'); }
   }
 
-  if (!data) return <p className="text-gray-500">{error || 'Loading…'}</p>;
+  if (!data) return loadError ? <LoadError message={loadError} onRetry={retry} /> : <p className="text-gray-500">Loading…</p>;
   const s = data.stats;
   return (
     <div className="space-y-5">
@@ -90,6 +96,7 @@ function Body() {
         </div>
         <button className="px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50" disabled={!s.total} onClick={exportCsv}>Export CSV</button>
       </div>
+      {loadError && <LoadError message={loadError} onRetry={retry} />}
       {error && <div role="alert" className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
       {data.leads.length === 0 ? (

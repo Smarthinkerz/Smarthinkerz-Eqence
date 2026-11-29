@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { api } from '../../lib/api';
+import { errorText, isNotFound } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { channelLabel, sourceLabel } from './Inbox';
 import { ago, intentLabel, ScoreBadge, stageLabel, StageSelect, type CustomerRow } from './Leads';
@@ -27,15 +29,18 @@ function Body() {
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('');
   const [data, setData] = useState<{ customers: CustomerRow[]; total: number; stages: string[] } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const load = useCallback(() => api<{ customers: CustomerRow[]; total: number; stages: string[] }>(`/api/v1/customers?q=${encodeURIComponent(q)}&stage=${stage}`).then(setData), [q, stage]);
+  const load = useCallback(() => api<{ customers: CustomerRow[]; total: number; stages: string[] }>(`/api/v1/customers?q=${encodeURIComponent(q)}&stage=${stage}`)
+    .then((d) => { setData(d); setLoadError(null); })
+    .catch((err) => setLoadError(errorText(err, 'Could not load your customers.'))), [q, stage]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   if (openId) return <Detail id={openId} stages={data?.stages ?? ['new', 'contacted', 'qualified', 'won', 'lost']} onBack={() => { navigate('/app/customers'); load(); }} />;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-gray-900">Customers <span className="text-sm font-normal text-gray-500">({data?.total ?? 0})</span></h1>
+        <h1 className="text-lg font-bold text-gray-900">Customers {data && <span className="text-sm font-normal text-gray-500">({data.total})</span>}</h1>
         <div className="flex flex-wrap gap-2">
           <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm">
             <option value="">All stages</option>
@@ -44,7 +49,8 @@ function Body() {
           <input type="search" placeholder="Search name, email, phone or tag" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} sm:w-72`} />
         </div>
       </div>
-      {!data ? <p className="text-gray-500">Loading…</p> : data.customers.length === 0 ? (
+      {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
+      {!data ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : data.customers.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">
           {data.total ? 'Nobody matches this search.' : 'No customers yet. Each person who leaves a review, comment or message gets a record here automatically.'}
         </div>
@@ -86,26 +92,38 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(() => api<{ customer: CustomerRow; timeline: TimelineItem[] }>(`/api/v1/customers/${id}`).then((d) => {
     setData(d);
     setForm({ notes: d.customer.notes ?? '', tags: d.customer.tags.join(', '), email: d.customer.email ?? '', phone: d.customer.phone ?? '' });
-  }).catch(() => setMissing(true)), [id]);
+    setLoadError(null);
+  }).catch((err) => {
+    // Only a 404 means the customer is gone; anything else is a failed load the merchant can retry.
+    if (isNotFound(err)) setMissing(true);
+    else setLoadError(errorText(err, 'Could not load this customer.'));
+  }), [id]);
   useEffect(() => { load(); }, [load]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setNote(null);
+    let saved = false;
     try {
       await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: form });
       setNote({ ok: true, text: 'Saved.' });
-      await load();
+      saved = true;
     } catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save.' }); } finally { setBusy(false); }
+    // Reload only after a save (a failed save keeps what the merchant typed), and outside the
+    // try so a failed reload is not reported as a failed save.
+    if (saved) await load();
   }
 
   const back = <button className="text-sm text-[#C41E3A] hover:underline" onClick={onBack}>← All customers</button>;
   if (missing) return <div className="space-y-4">{back}<p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-600">This customer was not found.</p></div>;
-  if (!data) return <p className="text-gray-500">Loading…</p>;
+  if (!data) return loadError
+    ? <div className="space-y-4">{back}<LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} /></div>
+    : <p className="text-gray-500">Loading…</p>;
   const c = data.customer;
   return (
     <div className="space-y-5">
