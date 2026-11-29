@@ -9,6 +9,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { db } from './db';
 import { env } from './env';
+import { withinLimit } from './security';
 
 async function tenantOf(c: Context) {
   const u = c.get('user') as { id: string };
@@ -22,6 +23,16 @@ async function tenantOf(c: Context) {
 const fromOurSite = (c: Context) => env.webOrigins.includes(c.req.header('origin') ?? '');
 const isUuid = (s: string | undefined) => !!s && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
 const notFound = (c: Context) => c.json({ error: 'not found' }, 404);
+
+// Limits on writes that reach an outside service or queue work. Each attempt counts,
+// failed ones too: a failed connect is a Judge.me token check, so this also stops
+// token guessing through Eqence.
+export const WRITE_LIMITS = {
+  connect: { bucket: 'conn_connect_hr', windowSeconds: 3600, max: 10 },
+  sync: { bucket: 'conn_sync_10m', windowSeconds: 600, max: 3 },
+  draft: { bucket: 'ai_draft_min', windowSeconds: 60, max: 20 },
+} as const;
+const tooMany = (c: Context, text: string) => c.json({ error: text }, 429);
 
 function fail(c: Context, err: unknown) {
   if (err instanceof QuotaExceeded) return c.json({ error: err.message }, 402);
@@ -52,6 +63,8 @@ export function mountRoutes(app: Hono<any>) {
 
   app.post('/api/v1/connections/judgeme', async (c) => {
     const t = await tenantOf(c);
+    const L = WRITE_LIMITS.connect;
+    if (!(await withinLimit(L.bucket, t.id, L.windowSeconds, L.max))) return tooMany(c, 'Too many connection attempts. Please wait an hour and try again.');
     const body = await c.req.json().catch(() => ({})) as { shopDomain?: string; apiToken?: string };
     let account: { externalAccount: string; scopes: string[] };
     try {
@@ -79,6 +92,8 @@ export function mountRoutes(app: Hono<any>) {
     const t = await tenantOf(c);
     const [conn] = await db.select().from(connections).where(and(eq(connections.id, c.req.param('id')), eq(connections.tenantId, t.id)));
     if (!conn) return c.json({ error: 'not found' }, 404);
+    const L = WRITE_LIMITS.sync;
+    if (!(await withinLimit(L.bucket, conn.id, L.windowSeconds, L.max))) return tooMany(c, 'A sync for this store was queued a moment ago. Please wait a few minutes before you sync again.');
     await enqueue(db, 'connection.sync', { connectionId: conn.id });
     return c.json({ queued: true });
   });
@@ -124,6 +139,8 @@ export function mountRoutes(app: Hono<any>) {
   app.post('/api/v1/interactions/:id/draft', async (c) => {
     if (!isUuid(c.req.param('id'))) return notFound(c);
     const t = await tenantOf(c);
+    const L = WRITE_LIMITS.draft;
+    if (!(await withinLimit(L.bucket, t.id, L.windowSeconds, L.max))) return tooMany(c, 'Too many drafts in a short time. Please wait a minute and try again.');
     try {
       const r = await draftForInteraction(db, aiConfigFromEnv(), t.id, c.req.param('id'), t.name);
       return c.json({ response: r }, 201);
