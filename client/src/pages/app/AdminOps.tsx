@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, API_URL } from '../../lib/api';
 import { deviceName } from './Account';
 import { AdminTabs } from './AdminBlog';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
 const input = 'rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] outline-none';
@@ -34,7 +36,10 @@ function AuditBody() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ entries: AuditEntry[]; total: number } | null>(null);
   const [note, setNote] = useState<Note>(null);
-  const load = useCallback(() => api<{ entries: AuditEntry[]; total: number }>(`/api/v1/admin/audit?q=${encodeURIComponent(q)}&page=${page}`).then(setData), [q, page]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const load = useCallback(() => api<{ entries: AuditEntry[]; total: number }>(`/api/v1/admin/audit?q=${encodeURIComponent(q)}&page=${page}`)
+    .then((d) => { setData(d); setLoadError(null); })
+    .catch((err) => setLoadError(errorText(err, 'Could not load the audit log.'))), [q, page]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   async function exportCsv() {
@@ -55,14 +60,15 @@ function AuditBody() {
     <div className="space-y-5">
       <AdminTabs active="audit" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-gray-900">Audit log <span className="text-sm font-normal text-gray-500">({data?.total ?? 0})</span></h1>
+        <h1 className="text-lg font-bold text-gray-900">Audit log {data && <span className="text-sm font-normal text-gray-500">({data.total})</span>}</h1>
         <div className="flex flex-wrap gap-2">
           <input type="search" placeholder="Search action, account or target" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={`${input} w-full sm:w-72`} />
           <button className="btn-primary text-sm px-4 py-2" onClick={exportCsv}>Export CSV</button>
         </div>
       </div>
       <Notice note={note} />
-      {!data ? <p className="text-gray-500">Loading…</p> : (
+      {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
+      {!data ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : (
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50"><tr><th className={th}>Time</th><th className={th}>Action</th><th className={th}>By</th><th className={th}>Target</th><th className={th}>Detail</th></tr></thead>

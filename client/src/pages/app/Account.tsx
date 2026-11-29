@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, API_URL, type Me } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
 const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none text-sm';
@@ -33,7 +35,10 @@ function Body({ me }: { me: Me }) {
   const [, navigate] = useLocation();
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [sessNote, setSessNote] = useState<Note>(null);
-  const loadSessions = () => api<{ sessions: SessionRow[] }>('/api/v1/me/sessions').then((r) => setSessions(r.sessions));
+  const [sessError, setSessError] = useState<string | null>(null);
+  const loadSessions = () => api<{ sessions: SessionRow[] }>('/api/v1/me/sessions')
+    .then((r) => { setSessions(r.sessions); setSessError(null); })
+    .catch((err) => setSessError(errorText(err, 'Could not load where you are signed in.')));
   useEffect(() => { loadSessions(); }, []);
 
   async function revoke(scope: 'others' | 'all') {
@@ -42,8 +47,9 @@ function Body({ me }: { me: Me }) {
       const r = await api<{ revoked: number }>('/api/v1/me/sessions/revoke', { method: 'POST', body: { scope } });
       if (scope === 'all') { navigate('/app/sign-in'); return; }
       setSessNote({ ok: true, text: r.revoked ? `Signed out ${r.revoked} other device${r.revoked === 1 ? '' : 's'}.` : 'No other devices were signed in.' });
-      await loadSessions();
-    } catch (e) { setSessNote({ ok: false, text: e instanceof Error ? e.message : 'Could not sign out.' }); }
+    } catch (e) { setSessNote({ ok: false, text: e instanceof Error ? e.message : 'Could not sign out.' }); return; }
+    // Outside the try: a failed reload must not read as a failed sign out.
+    await loadSessions();
   }
 
   return (
@@ -68,7 +74,8 @@ function Body({ me }: { me: Me }) {
           </div>
         </div>
         <Notice note={sessNote} />
-        {sessions === null ? <p className="mt-3 text-sm text-gray-500">Loading…</p> : (
+        {sessError && <div className="mt-3"><LoadError message={sessError} onRetry={() => { setSessError(null); loadSessions(); }} /></div>}
+        {sessions === null ? (sessError ? null : <p className="mt-3 text-sm text-gray-500">Loading…</p>) : (
           <ul className="mt-3 divide-y divide-gray-100 text-sm">
             {sessions.map((s) => (
               <li key={s.id} className="py-2 flex flex-wrap justify-between gap-2">
