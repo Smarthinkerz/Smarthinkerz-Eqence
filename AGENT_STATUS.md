@@ -55,7 +55,7 @@ Started 2026-11-29 20:36 Muscat (UTC+4), finished 2026-11-29 20:53 Muscat. Statu
    /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
    pricing FAQ and assistant. This is plan and subscription logic, so the agent waits for your answer. (Still open.)
 8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
-   0005 in production and OUTREACH_SECRET, and is 38 commits behind main. Say if you want it rebased into a PR.
+   0005 in production and OUTREACH_SECRET, and is 43 commits behind main. Say if you want it rebased into a PR.
 9. Review the new limits in PR #17 (connect 10/hour, sync 3 per 10 minutes, drafts 20/minute) and say if any should
    differ for larger plans.
 
