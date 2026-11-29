@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError, type InteractionRow, type ReplyRow } from '../../lib/api';
+import { failedReplyNotice } from '../../lib/replyStatus';
 import AppShell from './AppShell';
 
 const sentimentStyle: Record<string, string> = {
@@ -144,7 +145,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
       )}
 
       {error && <div role="alert" className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200">{error}</div>}
-      {open?.status === 'failed' && <div role="alert" className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200">Posting failed: {open.error}. Edit and try again.</div>}
+      {open?.status === 'failed' && <div role="alert" className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200">{failedReplyNotice(open.error)}</div>}
 
       {!sent && (open ? (
         <div className="mt-4 space-y-2">
