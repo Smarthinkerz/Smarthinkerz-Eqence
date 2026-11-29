@@ -1,7 +1,8 @@
 // The worker's job handlers against a real PostgreSQL, with Judge.me, the credential vault
 // and the mail provider stubbed: no request leaves the machine. Pins how a reply publish
 // fails (4xx at once, 5xx retried, and marked failed on the last attempt instead of
-// staying "approved" forever), how a failed sync marks its store, and the alert mail.
+// staying "approved" forever), that a post the store took but the database never recorded
+// is not sent twice, how a failed sync marks its store, and the alert mail.
 // Run: DATABASE_URL=<a throwaway test database> pnpm --filter ./apps/api test:int
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,7 @@ import { after, before, test } from 'node:test';
 import type { ConnectionContext } from '@eqence/connectors';
 import { connections, createDb, interactions, responses, tenants, user } from '@eqence/db';
 import { eq } from 'drizzle-orm';
-import { buildHandlers, type HandlerDeps } from '../src/handlers';
+import { buildHandlers, PUBLISH_UNCONFIRMED, type HandlerDeps } from '../src/handlers';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL (a throwaway test database) is required');
@@ -102,6 +103,54 @@ test('on the last attempt a 5xx marks the reply failed so the merchant can see i
   const row = await reply(r.id);
   assert.equal(row.status, 'failed');
   assert.match(row.error!, /ECONNRESET/);
+});
+
+test('a retry after a 5xx posts again, and the post then records as published', async () => {
+  const { r } = await approvedReply();
+  let calls = 0;
+  const h = buildHandlers(db, { loadConnection: fakeLoad, fetchImpl: noNetwork, connector: connector(async () => {
+    if (++calls === 1) throw new Error('Judge.me returned 502');
+    return { externalId: null };
+  }) });
+  await assert.rejects(h['response.publish']({ responseId: r.id }, { attempt: 1, final: false }), /returned 502/);
+  const mid = await reply(r.id);
+  assert.equal(mid.status, 'approved');
+  assert.match(mid.error!, /returned 502/); // the failure replaced the in flight marker
+  await h['response.publish']({ responseId: r.id }, { attempt: 2, final: false });
+  assert.equal(calls, 2);
+  const row = await reply(r.id);
+  assert.equal(row.status, 'published');
+  assert.equal(row.error, null);
+});
+
+test('when the store took the reply but recording it failed, a retry does not post a second time', async () => {
+  const { r } = await approvedReply();
+  // Make the "published" update fail for this one reply, as if the database dropped out
+  // right after the store accepted the post.
+  const fn = `wk_fail_${r.id.replace(/-/g, '')}`;
+  await pool.query(`create function ${fn}() returns trigger language plpgsql as $$
+    begin if new.id = '${r.id}' and new.status = 'published' then raise exception 'database went away'; end if; return new; end $$`);
+  await pool.query(`create trigger ${fn} before update on responses for each row execute function ${fn}()`);
+  let calls = 0;
+  const h = buildHandlers(db, { loadConnection: fakeLoad, fetchImpl: noNetwork, connector: connector(async () => { calls++; return { externalId: null }; }) });
+  try {
+    await assert.rejects(h['response.publish']({ responseId: r.id }, { attempt: 1, final: false }), /Failed query: update "responses"/);
+  } finally {
+    await pool.query(`drop trigger ${fn} on responses`);
+    await pool.query(`drop function ${fn}()`);
+  }
+  assert.equal(calls, 1);
+  assert.equal((await reply(r.id)).status, 'approved');
+  await h['response.publish']({ responseId: r.id }, { attempt: 2, final: false });
+  assert.equal(calls, 1, 'the store must not be called again');
+  const row = await reply(r.id);
+  assert.equal(row.status, 'failed');
+  assert.equal(row.error, PUBLISH_UNCONFIRMED);
+  // Approving again clears the marker, so the merchant can still send it on purpose.
+  await db.update(responses).set({ status: 'approved', error: null }).where(eq(responses.id, r.id));
+  await h['response.publish']({ responseId: r.id }, { attempt: 1, final: false });
+  assert.equal(calls, 2);
+  assert.equal((await reply(r.id)).status, 'published');
 });
 
 test('a reply that is no longer approved is not published', async () => {

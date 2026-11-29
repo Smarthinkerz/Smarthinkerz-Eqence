@@ -2,8 +2,12 @@ import {
   aiConfigFromEnv, classifyInteraction, judgeme, loadConnection, upsertInteractions,
 } from '@eqence/core';
 import { connections, interactions, responses, tenants, user, type Db } from '@eqence/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Handler } from './outbox';
+
+// Kept in responses.error while a reply is being posted to the store (see response.publish).
+export const PUBLISH_IN_FLIGHT = 'publish in flight';
+export const PUBLISH_UNCONFIRMED = 'Eqence could not confirm whether the store received this reply. Check the review on the store before you approve it again';
 
 const MAX_PAGES_PER_SYNC = 200; // 200 x 50 = 10,000 reviews per pass
 
@@ -65,32 +69,47 @@ export function buildHandlers(db: Db, overrides: Partial<HandlerDeps> = {}): Rec
       const { responseId } = payload as { responseId: string };
       const [r] = await db.select().from(responses).where(eq(responses.id, responseId));
       if (!r || r.status !== 'approved') return; // rejected or already published meanwhile
+      // An earlier attempt reached the store call and never recorded how it ended (the
+      // database update after a successful post failed, or the worker stopped mid call).
+      // The store may already show this reply, so posting again could send the customer a
+      // second reply and a second email. Stop and let the merchant check first.
+      if (r.error === PUBLISH_IN_FLIGHT) {
+        await db.update(responses).set({ status: 'failed', error: PUBLISH_UNCONFIRMED, updatedAt: new Date() })
+          .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
+        return;
+      }
       const [it] = await db.select().from(interactions).where(eq(interactions.id, r.interactionId));
       const loaded = it?.connectionId ? await deps.loadConnection(db, it.connectionId) : null;
       if (!it || !loaded) {
         await db.update(responses).set({ status: 'failed', error: 'source connection no longer exists', updatedAt: new Date() }).where(eq(responses.id, r.id));
         return;
       }
+      // Record that the store call is starting. Approving again clears it (approveResponse
+      // sets error to null), and every way the call can end below overwrites it.
+      const [claimed] = await db.update(responses).set({ error: PUBLISH_IN_FLIGHT, updatedAt: new Date() })
+        .where(and(eq(responses.id, r.id), eq(responses.status, 'approved'), sql`${responses.error} is distinct from ${PUBLISH_IN_FLIGHT}`))
+        .returning({ id: responses.id });
+      if (!claimed) return; // changed meanwhile (rejected, edited, or another worker has it)
+      let out: { externalId: string | null };
       try {
-        const out = await connector.publish(loaded.ctx, { interactionExternalId: it.externalId, channelType: it.channelType }, r.body);
-        await db.update(responses).set({ status: 'published', publishedAt: new Date(), externalId: out.externalId, error: null, updatedAt: new Date() })
-          .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
-        await db.update(interactions).set({ status: 'responded' }).where(eq(interactions.id, it.id));
+        out = await connector.publish(loaded.ctx, { interactionExternalId: it.externalId, channelType: it.channelType }, r.body);
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
         // A 4xx will not fix itself: fail visibly so the merchant can edit and retry.
-        if (/returned 4\d\d/.test(message)) {
-          await db.update(responses).set({ status: 'failed', error: message.slice(0, 500), updatedAt: new Date() }).where(eq(responses.id, r.id));
-          return;
-        }
         // Network or 5xx: the outbox retries with backoff. On the last attempt, mark the reply
         // failed too, so it does not sit as "approved" forever after the job is dead-lettered.
-        if (job?.final) {
-          await db.update(responses).set({ status: 'failed', error: message.slice(0, 500), updatedAt: new Date() })
-            .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
-        }
+        // Either way the error replaces the in flight marker, so a retry posts again.
+        const fail = /returned 4\d\d/.test(message) || job?.final;
+        await db.update(responses).set({ ...(fail ? { status: 'failed' as const } : {}), error: message, updatedAt: new Date() })
+          .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
+        if (/returned 4\d\d/.test(message)) return;
         throw err;
       }
+      // The store accepted the reply. If recording that fails, the marker stays and the next
+      // attempt marks the reply failed instead of posting it a second time.
+      await db.update(responses).set({ status: 'published', publishedAt: new Date(), externalId: out.externalId, error: null, updatedAt: new Date() })
+        .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
+      await db.update(interactions).set({ status: 'responded' }).where(eq(interactions.id, it.id));
     },
 
     // One email per negative interaction to the workspace owner.
