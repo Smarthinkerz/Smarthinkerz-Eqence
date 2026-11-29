@@ -193,3 +193,34 @@ test('connected reviews build the same customer records: one person, one record,
   assert.equal((await req('DELETE', `/api/v1/comments/${commentId}`, shop)).status, 200);
   assert.equal((await db.select().from(responses).where(eq(responses.interactionId, commentId))).length, 0);
 });
+
+test('a new review or comment from a known customer keeps everything the merchant typed', async () => {
+  // Sarah: stage "contacted", notes, tags, email and phone were set above. She writes again,
+  // this time without the @ and in another case: still the same person on the same platform.
+  const again = await req('POST', '/api/v1/comments', shop, { platform: 'instagram', authorName: 'Sarah_M', body: 'Still interested, what about 10 units?' });
+  assert.equal(again.status, 201);
+  const [row] = await db.select({ authorId: interactions.authorId }).from(interactions).where(eq(interactions.id, (await json<{ interaction: { id: string } }>(again)).interaction.id));
+  assert.equal(row.authorId, sarahId, 'linked to the existing customer, not a new one');
+  const sarah = (await json<{ customer: any }>(await req('GET', `/api/v1/customers/${sarahId}`, shop))).customer;
+  assert.deepEqual([sarah.stage, sarah.notes, sarah.tags, sarah.email, sarah.phone], ['contacted', 'Wants 5 units.', ['wholesale', 'vip'], 'sarah@example.com', '+968 9123 4567']);
+  // The same handle on another platform is a different customer.
+  const fb = await req('POST', '/api/v1/comments', shop, { platform: 'facebook', authorName: '@sarah_m', body: 'Hi' });
+  const [fbRow] = await db.select({ authorId: interactions.authorId }).from(interactions).where(eq(interactions.id, (await json<{ interaction: { id: string } }>(fb)).interaction.id));
+  assert.notEqual(fbRow.authorId, sarahId);
+
+  // Emma (connected Judge.me reviews): the merchant keeps notes; a later sync brings a new
+  // review and a changed display name. The name follows the platform, the notes stay.
+  const [emma] = await db.select().from(authors).where(and(eq(authors.tenantId, creds.shop.tenantId), eq(authors.key, 'judgeme:jm-777')));
+  assert.equal((await req('PATCH', `/api/v1/customers/${emma.id}`, shop, { stage: 'qualified', notes: 'Call after Eid.', tags: 'repeat' })).status, 200);
+  const [conn] = await db.select().from(connections).where(eq(connections.externalAccount, `crm-${tag}.myshopify.com`));
+  const later = new Date(Date.now() + 60_000);
+  await upsertInteractions(db, { id: conn.id, tenantId: creds.shop.tenantId, source: 'judgeme' }, [{
+    externalId: 'r3', channelType: 'review', author: { externalId: 'jm-777', displayName: 'Emma K.' }, body: 'Second order, all good.', rating: 5,
+    postedAt: later, isPublic: true, raw: {},
+  }]);
+  const [after] = await db.select().from(authors).where(eq(authors.id, emma.id));
+  assert.deepEqual([after.displayName, after.stage, after.notes, after.tags], ['Emma K.', 'qualified', 'Call after Eid.', ['repeat']]);
+  assert.ok(after.lastSeenAt >= later, 'last seen moves forward');
+  assert.equal(after.firstSeenAt.getTime(), emma.firstSeenAt.getTime(), 'first seen does not move');
+  assert.equal((await db.select().from(authors).where(and(eq(authors.tenantId, creds.shop.tenantId), eq(authors.key, 'judgeme:jm-777')))).length, 1);
+});
