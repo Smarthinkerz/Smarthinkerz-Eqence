@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL } from '../../lib/api';
+import { errorText, isNotFound } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
 export interface AdminPost {
@@ -27,7 +29,11 @@ export default function AdminBlog() {
 
 function ListBody() {
   const [posts, setPosts] = useState<AdminPost[] | null>(null);
-  useEffect(() => { api<{ posts: AdminPost[] }>('/api/v1/admin/blog').then((r) => setPosts(r.posts)); }, []);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const load = () => api<{ posts: AdminPost[] }>('/api/v1/admin/blog')
+    .then((r) => { setPosts(r.posts); setLoadError(null); })
+    .catch((err) => setLoadError(errorText(err, 'Could not load the blog posts.')));
+  useEffect(() => { load(); }, []);
   return (
     <div className="space-y-5">
       <AdminTabs active="blog" />
@@ -35,7 +41,7 @@ function ListBody() {
         <h1 className="text-lg font-bold text-gray-900">Blog posts</h1>
         <Link href="/app/admin/blog/new" className="btn-primary text-sm px-4 py-2">New post</Link>
       </div>
-      {posts === null ? <p className="text-gray-500">Loading…</p> : posts.length === 0 ? (
+      {posts === null ? (loadError ? <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} /> : <p className="text-gray-500">Loading…</p>) : posts.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-600">No posts yet.</p>
       ) : (
         <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
@@ -75,11 +81,22 @@ function EditBody() {
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('short');
   const [aiOut, setAiOut] = useState('');
 
-  useEffect(() => {
-    if (!isNew && params?.id) api<{ post: AdminPost }>(`/api/v1/admin/blog/${params.id}`).then((r) => setPost(r.post)).catch(() => setPost(null));
-  }, [params?.id, isNew]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const loadPost = () => {
+    if (isNew || !params?.id) return;
+    setLoadError(null);
+    api<{ post: AdminPost }>(`/api/v1/admin/blog/${params.id}`).then((r) => setPost(r.post))
+      .catch((err) => { setNotFound(isNotFound(err)); setLoadError(isNotFound(err) ? 'This post was not found.' : errorText(err, 'Could not load this post.')); });
+  };
+  useEffect(loadPost, [params?.id, isNew]);
 
-  if (!post) return <div className="space-y-4"><AdminTabs active="blog" /><p className="text-gray-500">{isNew ? '' : 'Loading…'}</p></div>;
+  if (!post) return (
+    <div className="space-y-4">
+      <AdminTabs active="blog" />
+      {loadError ? <LoadError message={loadError} onRetry={notFound ? undefined : loadPost} /> : <p className="text-gray-500">{isNew ? '' : 'Loading…'}</p>}
+    </div>
+  );
   const set = (k: keyof AdminPost, v: string) => setPost({ ...post, [k]: v });
 
   async function save(status?: 'draft' | 'published') {

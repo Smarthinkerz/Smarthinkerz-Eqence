@@ -1,6 +1,8 @@
 // Admin → Users: search accounts, change role, disable or re-enable.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
 
@@ -20,8 +22,10 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
   const [total, setTotal] = useState(0);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(() => api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}`)
-    .then((r) => { setRows(r.users); setTotal(r.total); }), [q]);
+    .then((r) => { setRows(r.users); setTotal(r.total); setLoadError(null); })
+    .catch((err) => setLoadError(errorText(err, 'Could not load users.'))), [q]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   async function change(u: Row, body: { role?: string; disabled?: boolean }, what: string) {
@@ -30,8 +34,8 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
     try {
       await api(`/api/v1/admin/users/${u.id}`, { method: 'PATCH', body });
       setMsg({ ok: true, text: `${what}: ${u.email}` });
-      await load();
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Change failed' }); }
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Change failed' }); return; }
+    await load();
   }
 
   const btn = 'px-2.5 py-1 rounded-md border border-gray-200 text-xs hover:border-gray-300';
@@ -39,12 +43,13 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
     <div className="space-y-5">
       <AdminTabs active="users" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-gray-900">Users <span className="text-sm font-normal text-gray-500">({total})</span></h1>
+        <h1 className="text-lg font-bold text-gray-900">Users {rows && <span className="text-sm font-normal text-gray-500">({total})</span>}</h1>
         <input type="search" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)}
           className="w-full sm:w-72 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] outline-none" />
       </div>
       {msg && <div role={msg.ok ? 'status' : 'alert'} className={`p-3 rounded-lg text-sm ${msg.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</div>}
-      {rows === null ? <p className="text-gray-500">Loading…</p> : (
+      {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
+      {rows === null ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : (
         <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">

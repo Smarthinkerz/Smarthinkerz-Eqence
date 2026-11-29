@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { translations, useI18n } from '../../contexts/I18nContext';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
 
@@ -34,11 +36,15 @@ function Body() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // False until the saved text has loaded: a failed load must not show empty fields that look like
+  // nothing is saved.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = () => api<{ rows: { key: string; lang: string; value: string }[] }>('/api/v1/admin/content').then(({ rows }) => {
     const m: Record<string, string> = {};
     for (const r of rows) m[`${r.key}|${r.lang}`] = r.value;
-    setSaved(m); setDraft(m);
-  });
+    setSaved(m); setDraft(m); setLoaded(true); setLoadError(null);
+  }).catch((err) => setLoadError(errorText(err, 'Could not load the site text.')));
   useEffect(() => { load(); }, []);
 
   const changed = useMemo(() => GROUPS.flatMap((g) => g.keys).filter((k) => (draft[`${k}|${lang}`] ?? '') !== (saved[`${k}|${lang}`] ?? '')), [draft, saved, lang]);
@@ -57,6 +63,12 @@ function Body() {
   }
 
   const rtl = lang === 'ar';
+  if (!loaded) return (
+    <div className="space-y-5">
+      <AdminTabs active="content" />
+      {loadError ? <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} /> : <p className="text-gray-500">Loading…</p>}
+    </div>
+  );
   return (
     <div className="space-y-5">
       <AdminTabs active="content" />
