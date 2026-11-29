@@ -1,9 +1,65 @@
 # Eqence agent status
 
-## Current run
-Started 2026-11-29 08:36 Muscat (UTC+4). Status: IN PROGRESS.
-
 ## Last run
+Started 2026-11-29 08:36 Muscat (UTC+4), finished 2026-11-29 08:52 Muscat. Status: FINISHED.
+
+### Audited
+- main 68afce4: pnpm install, lint, type check, build, 86 unit tests and 67 integration tests (local throwaway
+  Postgres 16, outside services stubbed) all clean.
+- Read apps/worker (outbox, job handlers). Found: when publishing an approved reply kept failing with a network
+  error or 5xx, the job was dead-lettered after 6 attempts but the reply stayed "approved". The inbox only shows
+  draft, pending and failed replies, so the reply silently vanished with no error. The worker handlers had no tests,
+  and the worker's own integration test (apps/worker/test-int) was not run by the test:int script.
+- No CI existed: nothing checked pull requests automatically.
+- Live: www.eqence.com /, /pricing, /faq, /about, /contact, /demo, /blog, /app, robots.txt, sitemap.xml, llms.txt all 200.
+  api.eqence.com still does not answer (csb-fra paused).
+
+### Fixed and merged (merge commits, code only)
+- PR #10 `agent/20261129-worker-publish-final`: the outbox tells each handler its attempt number and whether it is the
+  last; on the last attempt a failing publish marks the reply failed with the error, so the inbox shows "Posting
+  failed ... Edit and try again." Handlers take the Judge.me connector, credential loader and fetch as optional
+  overrides for tests. New worker integration tests (publish success, 4xx, 5xx retry, 5xx on last attempt, reply no
+  longer approved, failed sync, alert mail escaping and errors), no outbound requests; the last attempt test fails
+  without the fix. test:int now runs the worker suite too. Merged as 9467132. Takes effect at the next worker deploy.
+- PR #11 `agent/20261129-ci`: GitHub Actions CI (.github/workflows/ci.yml) on every pull request and push to main:
+  install, lint, check, build, worker build, unit tests, schema migrate, integration tests on a Postgres 16 service.
+  No secrets. Green on the PR and on main 0eb8e5b. README updated. Merged as 0eb8e5b.
+- After the merges, main 0eb8e5b: lint, check, build, 86 unit tests and 79 integration tests all pass (locally and in CI).
+
+### Verified live
+- Vercel project `eqence` production is still 58bb7ba (created by Fathi). No deployment was created for any agent push.
+  Live pages rechecked after the merges: all 200, unchanged.
+
+### Open pull requests
+- None. Old remote branches with no open PR left untouched: feat/outreach-unsubscribe, fix/function-and-tap,
+  fix/site-claims, fix/videos-wait-for-setting, merge/engine.
+
+### Needs Fathi
+1. api.eqence.com is down because csb-fra is paused. Sign up, sign in, the dashboard, the site assistant, the demo and the
+   blog list cannot work live until it is back. Agent will not touch it. PRs #4, #7 (API) and #10 (worker) need a server
+   deploy once it is back.
+2. Vercel does not build agent pushes to main. Redeploy main (now 0eb8e5b) in the Vercel dashboard, or check the
+   project's Git settings so commits from the agent build. Until then PRs #2, #6 and #9 are not live.
+3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
+   https://www.eqence.com.
+4. Supabase organization unpaid: recorded as blocked; no action taken.
+5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
+   refuses writes from any other origin.
+6. Optional: in GitHub branch protection for main, require the new "CI / check" status before merging.
+
+### Next steps for the next run
+1. Check Vercel for a build of 0eb8e5b or later; if live, verify the public pages, /app loading its chunk, and the
+   "could not reach Eqence" message on sign in while the API is down. Revert at once if anything breaks.
+2. Read docs/intended-schema.md against the code for advertised but missing features (approval workflow states,
+   assignments, SLA) and list which ones the live app or site copy promise.
+3. Add unit tests for client pages with logic but no tests (Connections, BrandVoice, Sequences forms) where practical.
+4. Worker: publish is not idempotent if the store accepts the reply but the database update then fails (a retry could
+   post twice); consider recording an attempt marker before calling the store. Also add tests for the hourly
+   maintenance queries in apps/worker/src/index.ts (move them into a testable function).
+5. Review the old unmerged branches (feat/outreach-unsubscribe, merge/engine) and report what, if anything, is worth
+   carrying over; do not merge anything touching payments.
+
+## Previous run
 Started 2026-11-29 02:36 Muscat (UTC+4), finished 2026-11-29 02:47 Muscat. Status: FINISHED.
 
 ### Audited
@@ -55,55 +111,3 @@ Started 2026-11-29 02:36 Muscat (UTC+4), finished 2026-11-29 02:47 Muscat. Statu
 3. Add unit tests for client pages with logic but no tests (Connections, BrandVoice, Sequences forms) where practical.
 4. Consider adding a CI workflow (GitHub Actions: install, lint, check, test) so every PR is checked automatically.
 5. Review apps/worker (outbox retries, publish failure handling) and add tests for its handlers with stubbed connectors.
-
-## Previous run
-Started 2026-11-28 20:36 Muscat (UTC+4), finished 2026-11-28 20:46 Muscat. Status: FINISHED.
-
-### Audited
-- main 354a87b and later: pnpm install, type check, build and 86 unit tests all clean. No lint script (unchanged).
-- Integration suite (apps/api/test-int, 66 tests) run for the first time by the agent, against a local throwaway Postgres 16.
-  On a clean main 16 failed, all because the required test settings were not documented (rate limit, price ladder,
-  partner secret, FILE_DIR). With them, 66 of 66 pass. No real third party service is called (Judge.me and AI stubbed).
-- Found: malformed ids on connection, draft and reply routes returned 500; writes on those routes and on brand voice
-  had no same-site Origin check (CRM, account and admin routes already had one).
-- Public copy in client/src and the prerender: no em or en dash characters in customer facing strings.
-- Live: www.eqence.com /, /pricing, /faq, /about, /contact, /demo, /blog, /app, robots.txt, sitemap.xml, llms.txt all 200.
-  api.eqence.com still does not answer (csb-fra paused).
-
-### Fixed and merged (merge commits, code only)
-- PR #4 `agent/20261128-route-guards`: uuid check (404) and same-site Origin check (403) on /api/v1/connections/*,
-  /interactions/:id/draft, /responses/:id* and PUT /brand-voice. Integration test proves 500 before, 404/403 after, and
-  that a refused write changes nothing. Merged as 033b3bd. Takes effect at the next API server deploy.
-- PR #5 `agent/20261128-test-int-script`: `pnpm --filter ./apps/api test:int` (apps/api/scripts/test-int.sh) runs the
-  integration suite with its test-only settings against DATABASE_URL. Merged as 354a87b.
-- PR #6 `agent/20261128-split-app-bundle`: app and admin pages lazy loaded; main script 556 kB to 371 kB. Browser check
-  of /, /faq, /app/sign-in, /app, /app/admin and a 404 path with no page errors. Merged as 9d3b7ac.
-
-### Verified live
-- Vercel project `eqence` production is still 58bb7ba (created by Fathi). No deployment was created for any agent push
-  (9859ac2, c229e16, 033b3bd, 354a87b, 9d3b7ac). Live site unchanged and healthy; PRs #2 and #6 are merged but not live.
-
-### Open pull requests
-- None. Old remote branches with no open PR left untouched: feat/outreach-unsubscribe, fix/function-and-tap,
-  fix/site-claims, fix/videos-wait-for-setting, merge/engine.
-
-### Needs Fathi
-1. api.eqence.com is down because csb-fra is paused. Sign up, sign in, the dashboard, the site assistant, the demo and the
-   blog list cannot work live until it is back. Agent will not touch it. PR #4 needs an API deploy once it is back.
-2. Vercel does not build agent pushes to main. Redeploy main (now 9d3b7ac) in the Vercel dashboard, or check the
-   project's Git settings so commits from the agent build. Until then PRs #2 and #6 are not live.
-3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
-   https://www.eqence.com.
-4. Supabase organization unpaid: recorded as blocked; no action taken.
-5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from (for example a
-   beta origin), since PR #4 now refuses writes from any other origin, as CRM and account writes already did.
-
-### Next steps for the next run
-1. Check Vercel for a build of 9d3b7ac or later; if live, verify the public pages, /app loading its chunk, and the
-   "could not reach Eqence" message on sign in while the API is down. Revert at once if anything breaks.
-2. Add a lint step: ESLint flat config for client and apps/api (or `prettier --check` as a first step) and a `lint` script.
-3. README.md is still the generic template scaffold text, not Eqence; write a real README (what it is, workspace layout,
-   how to run, test, test:int, migrate) with no claims beyond what the code does.
-4. Read docs/intended-schema.md against the code for advertised but missing features.
-5. Add unit tests for client pages with logic but no tests (Connections, BrandVoice forms) where practical.
-
