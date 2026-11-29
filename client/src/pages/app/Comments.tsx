@@ -4,6 +4,8 @@
 // on the platform. Everything shown here is the workspace's own data.
 import { useCallback, useEffect, useState } from 'react';
 import { api, type InteractionRow } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { ReviewCard, sourceLabel } from './Inbox';
 
@@ -27,6 +29,8 @@ function Body() {
   const [form, setForm] = useState({ platform: 'instagram', channelType: 'comment', authorName: '', body: '' });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  // Set when loading fails; the page then says so instead of showing an empty list and zero counts.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [r, s, u] = await Promise.all([
@@ -34,15 +38,16 @@ function Body() {
       api<Stats>('/api/v1/comments/stats'),
       api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage'),
     ]);
-    setRows(r.interactions); setStats(s); setUsage(u.aiActions);
+    setRows(r.interactions); setStats(s); setUsage(u.aiActions); setLoadError(null);
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const refresh = useCallback(() => load().catch((err) => setLoadError(errorText(err, 'Could not load your comments and messages.'))), [load]);
+  useEffect(() => { refresh(); }, [refresh]);
   // A new entry is read by the AI in the background; refresh until its labels arrive.
   useEffect(() => {
     if (!rows?.some((r) => r.status === 'new')) return;
-    const t = setTimeout(load, 3000);
+    const t = setTimeout(refresh, 3000);
     return () => clearTimeout(t);
-  }, [rows, load]);
+  }, [rows, refresh]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -51,20 +56,24 @@ function Body() {
       await api('/api/v1/comments', { method: 'POST', body: form });
       setForm({ ...form, authorName: '', body: '' });
       setNote({ ok: true, text: 'Added. Eqence is reading it now.' });
-      await load();
     } catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not add it.' }); } finally { setBusy(false); }
+    // Reloading is separate: a failed reload must not report the comment as not added.
+    await refresh();
   }
 
   const shown = (rows ?? []).filter((r) => !platform || r.source === platform);
   const canDraft = !!usage && (usage.limit === -1 || usage.used < usage.limit);
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Stat label="Comments and messages" value={stats?.total ?? 0} />
-        <Stat label="Replied" value={stats?.replied ?? 0} />
-        <Stat label="Waiting for a reply" value={stats?.pending ?? 0} />
-        <Stat label="Strong buying intent" value={stats?.hot ?? 0} />
-      </div>
+      {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); refresh(); }} />}
+      {stats && (
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <Stat label="Comments and messages" value={stats.total} />
+          <Stat label="Replied" value={stats.replied} />
+          <Stat label="Waiting for a reply" value={stats.pending} />
+          <Stat label="Strong buying intent" value={stats.hot} />
+        </div>
+      )}
 
       <section className="bg-white rounded-xl border border-gray-200 p-5">
         <h1 className="text-lg font-bold text-gray-900">Add a comment or message</h1>
@@ -104,9 +113,9 @@ function Body() {
         ))}
       </div>
 
-      {rows === null ? <p className="text-gray-500">Loading…</p>
+      {rows === null ? (loadError ? null : <p className="text-gray-500">Loading…</p>)
         : shown.length === 0 ? <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">No comments or messages yet. Add the first one above.</div>
-          : shown.map((r) => <ReviewCard key={r.id} row={r} onChange={load} canDraft={canDraft} />)}
+          : shown.map((r) => <ReviewCard key={r.id} row={r} onChange={refresh} canDraft={canDraft} />)}
     </div>
   );
 }
