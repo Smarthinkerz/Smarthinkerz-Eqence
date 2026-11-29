@@ -1,9 +1,77 @@
 # Eqence agent status
 
-## Current run
-Started 2026-11-29 20:36 Muscat (UTC+4). Status: IN PROGRESS.
-
 ## Last run
+Started 2026-11-29 20:36 Muscat (UTC+4), finished 2026-11-29 20:53 Muscat. Status: FINISHED.
+
+### Audited
+- main 41f5e3a: pnpm install, lint, type check, build, worker build, 90 unit tests and 84 integration tests (local
+  throwaway Postgres 16, outside services stubbed) all clean.
+- Client: Connections showed "Nothing connected yet" when the list failed to load (a merchant could connect the same
+  store again), and Sync now and Disconnect failures were unhandled (nothing on screen). Auto-DM sequences stayed on
+  "Loading..." forever if the list failed. delayLabel had no tests.
+- Inbox: a reply the worker could not confirm (PR #12) read "Posting failed: Eqence could not confirm ... Edit and try
+  again.", which invites a second post; a failure with no reason printed "null".
+- Security, apps/api routes: POST /api/v1/connections/judgeme checks a Judge.me token on every call with no limit
+  (usable to guess Judge.me tokens through Eqence); Sync now queued unlimited jobs; AI draft had no burst limit (only
+  the monthly quota). Approve, reject and edit are cheap database writes and stay unlimited.
+- Live: www.eqence.com /, /pricing, /faq, /about, /contact, /demo, /blog, /app, robots.txt, sitemap.xml, llms.txt all 200.
+  api.eqence.com still does not answer (csb-fra paused).
+
+### Fixed and merged (merge commits, code only, CI green on each)
+- PR #15 `agent/20261129-load-errors`: Connections and Auto-DM show load errors with Try again; Sync and Disconnect
+  errors shown. delayLabel moved to client/src/lib/sequences.ts, shared errorText helper, both with unit tests.
+  Checked in a browser against the built site with the API mocked. Merged as 642ec2f.
+- PR #16 `agent/20261129-unconfirmed-notice`: inbox tells the merchant to check the review in Judge.me first when a
+  post is unconfirmed; other failures keep "Posting failed: reason. Edit and try again." (client/src/lib/replyStatus.ts,
+  unit tests including a check that the worker message still starts with the matched prefix). Merged as 5d372d7.
+- PR #17 `agent/20261129-write-rate-limits`: 429 limits, checked before any outside call: connect 10 per hour per
+  workspace (failed attempts count), Sync now 3 per 10 minutes per store, AI draft 20 per minute per workspace. Uses the
+  existing rate_counters table, no schema change. New integration test file writelimits.int.test.ts. Merged as afaa70a.
+  Takes effect at the next API deploy.
+- After the merges, main afaa70a: lint, check, build, worker build, 97 unit tests and 88 integration tests pass locally;
+  CI green on main.
+
+### Verified live
+- Vercel project `eqence` production is still 58bb7ba (created by Fathi). No deployment was created for any agent push.
+  Live pages rechecked after the merges: all 200, unchanged. Nothing to revert.
+
+### Open pull requests
+- None. Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
+
+### Needs Fathi
+1. api.eqence.com is down because csb-fra is paused. Sign up, sign in, the dashboard, the site assistant, the demo and the
+   blog list cannot work live until it is back. Agent will not touch it. PRs #4, #7, #17 (API) and #10, #12, #13
+   (worker) need a server deploy once it is back.
+2. Vercel does not build agent pushes to main. Redeploy main (now afaa70a) in the Vercel dashboard, or check the
+   project's Git settings so commits from the agent build. Until then PRs #2, #6, #9, #14, #15 and #16 are not live.
+3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
+   https://www.eqence.com.
+4. Supabase organization unpaid: recorded as blocked; no action taken.
+5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
+   refuses writes from any other origin.
+6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
+7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
+   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
+   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
+   pricing FAQ and assistant. This is plan and subscription logic, so the agent waits for your answer. (Still open.)
+8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
+   0005 in production and OUTREACH_SECRET, and is 38 commits behind main. Say if you want it rebased into a PR.
+9. Review the new limits in PR #17 (connect 10/hour, sync 3 per 10 minutes, drafts 20/minute) and say if any should
+   differ for larger plans.
+
+### Next steps for the next run
+1. Check Vercel for a build of afaa70a or later; if live, verify the public pages, /app loading its chunk, and the
+   Connections, Auto-DM and brand voice load errors while the API is down. Revert at once if anything breaks.
+2. If Fathi answered Needs Fathi 7, implement the chosen option with tests (do not merge if it is (a) and touches plan
+   logic without his go).
+3. Other app pages with silent initial loads: audit Comments, Leads, Customers, Account and the admin pages for the same
+   pattern (empty list shown on error) and fix with errorText and Try again.
+4. Rate limits for the remaining authenticated writes that cost money or mail: POST /api/v1/comments (classifies with
+   AI?), admin blog-ai, account delete and session revoke; check each and add tests.
+5. Look for missing tests around Customers PATCH and the CRM author merge in apps/api/src/crm.ts.
+
+
+## Previous run
 Started 2026-11-29 14:36 Muscat (UTC+4), finished 2026-11-29 14:51 Muscat. Status: FINISHED.
 
 ### Audited
@@ -75,62 +143,3 @@ Started 2026-11-29 14:36 Muscat (UTC+4), finished 2026-11-29 14:51 Muscat. Statu
 4. Inbox: check how a reply in "failed" with the new unconfirmed message reads, and consider wording that tells the
    merchant to check Judge.me rather than "Edit and try again".
 5. Audit apps/api routes for missing rate limits on authenticated write endpoints (draft, approve) and add tests.
-
-## Previous run
-Started 2026-11-29 08:36 Muscat (UTC+4), finished 2026-11-29 08:52 Muscat. Status: FINISHED.
-
-### Audited
-- main 68afce4: pnpm install, lint, type check, build, 86 unit tests and 67 integration tests (local throwaway
-  Postgres 16, outside services stubbed) all clean.
-- Read apps/worker (outbox, job handlers). Found: when publishing an approved reply kept failing with a network
-  error or 5xx, the job was dead-lettered after 6 attempts but the reply stayed "approved". The inbox only shows
-  draft, pending and failed replies, so the reply silently vanished with no error. The worker handlers had no tests,
-  and the worker's own integration test (apps/worker/test-int) was not run by the test:int script.
-- No CI existed: nothing checked pull requests automatically.
-- Live: www.eqence.com /, /pricing, /faq, /about, /contact, /demo, /blog, /app, robots.txt, sitemap.xml, llms.txt all 200.
-  api.eqence.com still does not answer (csb-fra paused).
-
-### Fixed and merged (merge commits, code only)
-- PR #10 `agent/20261129-worker-publish-final`: the outbox tells each handler its attempt number and whether it is the
-  last; on the last attempt a failing publish marks the reply failed with the error, so the inbox shows "Posting
-  failed ... Edit and try again." Handlers take the Judge.me connector, credential loader and fetch as optional
-  overrides for tests. New worker integration tests (publish success, 4xx, 5xx retry, 5xx on last attempt, reply no
-  longer approved, failed sync, alert mail escaping and errors), no outbound requests; the last attempt test fails
-  without the fix. test:int now runs the worker suite too. Merged as 9467132. Takes effect at the next worker deploy.
-- PR #11 `agent/20261129-ci`: GitHub Actions CI (.github/workflows/ci.yml) on every pull request and push to main:
-  install, lint, check, build, worker build, unit tests, schema migrate, integration tests on a Postgres 16 service.
-  No secrets. Green on the PR and on main 0eb8e5b. README updated. Merged as 0eb8e5b.
-- After the merges, main 0eb8e5b: lint, check, build, 86 unit tests and 79 integration tests all pass (locally and in CI).
-
-### Verified live
-- Vercel project `eqence` production is still 58bb7ba (created by Fathi). No deployment was created for any agent push.
-  Live pages rechecked after the merges: all 200, unchanged.
-
-### Open pull requests
-- None. Old remote branches with no open PR left untouched: feat/outreach-unsubscribe, fix/function-and-tap,
-  fix/site-claims, fix/videos-wait-for-setting, merge/engine.
-
-### Needs Fathi
-1. api.eqence.com is down because csb-fra is paused. Sign up, sign in, the dashboard, the site assistant, the demo and the
-   blog list cannot work live until it is back. Agent will not touch it. PRs #4, #7 (API) and #10 (worker) need a server
-   deploy once it is back.
-2. Vercel does not build agent pushes to main. Redeploy main (now 0eb8e5b) in the Vercel dashboard, or check the
-   project's Git settings so commits from the agent build. Until then PRs #2, #6 and #9 are not live.
-3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
-   https://www.eqence.com.
-4. Supabase organization unpaid: recorded as blocked; no action taken.
-5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
-   refuses writes from any other origin.
-6. Optional: in GitHub branch protection for main, require the new "CI / check" status before merging.
-
-### Next steps for the next run
-1. Check Vercel for a build of 0eb8e5b or later; if live, verify the public pages, /app loading its chunk, and the
-   "could not reach Eqence" message on sign in while the API is down. Revert at once if anything breaks.
-2. Read docs/intended-schema.md against the code for advertised but missing features (approval workflow states,
-   assignments, SLA) and list which ones the live app or site copy promise.
-3. Add unit tests for client pages with logic but no tests (Connections, BrandVoice, Sequences forms) where practical.
-4. Worker: publish is not idempotent if the store accepts the reply but the database update then fails (a retry could
-   post twice); consider recording an attempt marker before calling the store. Also add tests for the hourly
-   maintenance queries in apps/worker/src/index.ts (move them into a testable function).
-5. Review the old unmerged branches (feat/outreach-unsubscribe, merge/engine) and report what, if anything, is worth
-   carrying over; do not merge anything touching payments.
