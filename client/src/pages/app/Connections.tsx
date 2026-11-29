@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type ConnectionRow } from '../../lib/api';
+import { errorText } from '../../lib/errors';
 import AppShell from './AppShell';
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none text-sm';
@@ -9,14 +10,37 @@ export default function Connections() {
 }
 
 function ConnectionsBody() {
-  const [rows, setRows] = useState<ConnectionRow[]>([]);
+  // null until the list has loaded, so a failed load is never shown as "Nothing connected yet".
+  const [rows, setRows] = useState<ConnectionRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [shopDomain, setShopDomain] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  const load = () => api<{ connections: ConnectionRow[] }>('/api/v1/connections').then((r) => setRows(r.connections));
-  useEffect(() => { load(); }, []);
+  const load = () => api<{ connections: ConnectionRow[] }>('/api/v1/connections').then((r) => { setRows(r.connections); setLoadError(null); });
+  const firstLoad = () => {
+    setLoadError(null);
+    load().catch((err) => setLoadError(errorText(err, 'Could not load your connected stores.')));
+  };
+  useEffect(firstLoad, []);
+
+  async function syncNow(id: string) {
+    setMessage(null);
+    try {
+      await api(`/api/v1/connections/${id}/sync`, { method: 'POST', body: {} });
+      setMessage({ kind: 'ok', text: 'Sync queued.' });
+    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not queue a sync.') }); }
+  }
+
+  async function disconnect(id: string) {
+    if (!confirm('Disconnect this store? Eqence stops reading its reviews.')) return;
+    setMessage(null);
+    try {
+      await api(`/api/v1/connections/${id}`, { method: 'DELETE' });
+      await load();
+    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not disconnect this store.') }); }
+  }
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -25,9 +49,9 @@ function ConnectionsBody() {
       await api('/api/v1/connections/judgeme', { method: 'POST', body: { shopDomain, apiToken } });
       setApiToken('');
       setMessage({ kind: 'ok', text: 'Connected. Your reviews are being imported now.' });
-      await load();
+      await load().catch(() => setMessage({ kind: 'ok', text: 'Connected. Your reviews are being imported now. Reload the page to see the store in the list.' }));
     } catch (err) {
-      setMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Could not connect.' });
+      setMessage({ kind: 'err', text: errorText(err, 'Could not connect.') });
     } finally { setBusy(false); }
   }
 
@@ -55,7 +79,13 @@ function ConnectionsBody() {
 
       <section className="bg-white rounded-xl border border-gray-200">
         <h2 className="px-5 pt-4 font-semibold text-gray-900">Connected sources</h2>
-        {rows.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">Nothing connected yet.</p> : (
+        {rows === null ? (
+          loadError
+            ? <div role="alert" className="mx-5 my-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+                {loadError} <button type="button" onClick={firstLoad} className="underline font-medium">Try again</button>
+              </div>
+            : <p className="px-5 py-4 text-sm text-gray-500">Loading…</p>
+        ) : rows.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">Nothing connected yet.</p> : (
           <ul className="divide-y divide-gray-100">
             {rows.map((c) => (
               <li key={c.id} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between text-sm">
@@ -69,9 +99,9 @@ function ConnectionsBody() {
                 {c.status !== 'revoked' && (
                   <div className="flex gap-2">
                     <button className="px-3 py-1.5 rounded-md border border-gray-200 hover:border-gray-300"
-                      onClick={async () => { await api(`/api/v1/connections/${c.id}/sync`, { method: 'POST', body: {} }); setMessage({ kind: 'ok', text: 'Sync queued.' }); }}>Sync now</button>
+                      onClick={() => syncNow(c.id)}>Sync now</button>
                     <button className="px-3 py-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
-                      onClick={async () => { if (confirm('Disconnect this store? Eqence stops reading its reviews.')) { await api(`/api/v1/connections/${c.id}`, { method: 'DELETE' }); await load(); } }}>Disconnect</button>
+                      onClick={() => disconnect(c.id)}>Disconnect</button>
                   </div>
                 )}
               </li>

@@ -4,6 +4,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import { delayLabel } from '../../lib/sequences';
 import AppShell from './AppShell';
 
 interface Step { delayMinutes: number; body: string }
@@ -15,13 +17,6 @@ const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[
 const btn = 'px-3 py-1.5 rounded-md border border-gray-200 text-sm hover:border-gray-300 disabled:opacity-50';
 const blank = (): Draft => ({ name: '', triggerIntent: 70, triggerKeywords: '', steps: [{ delayMinutes: 0, body: '' }], isActive: true });
 
-/** "90" → "1 h 30 min"; used next to each step's delay. */
-export function delayLabel(minutes: number): string {
-  if (!minutes) return 'immediately';
-  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
-  return [d && `${d} d`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ') + ' later';
-}
-
 export default function Sequences() {
   return <AppShell>{() => <Body />}</AppShell>;
 }
@@ -31,8 +26,13 @@ function Body() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const load = () => api<Listing>('/api/v1/sequences').then(setData);
-  useEffect(() => { load(); }, []);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const load = () => api<Listing>('/api/v1/sequences').then((d) => { setData(d); setLoadError(null); });
+  const firstLoad = () => {
+    setLoadError(null);
+    load().catch((err) => setLoadError(errorText(err, 'Could not load your sequences.')));
+  };
+  useEffect(firstLoad, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -44,18 +44,24 @@ function Body() {
       setDraft(null);
       setNote({ ok: true, text: 'Sequence saved.' });
       await load();
-    } catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save.' }); } finally { setBusy(false); }
+    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); } finally { setBusy(false); }
   }
 
   async function remove(s: Sequence) {
     if (!confirm(`Delete the sequence "${s.name}"?`)) return;
     try { await api(`/api/v1/sequences/${s.id}`, { method: 'DELETE' }); await load(); }
-    catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not delete.' }); }
+    catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); }
   }
 
   const setStep = (i: number, patch: Partial<Step>) => draft && setDraft({ ...draft, steps: draft.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
-  if (!data) return <p className="text-gray-500">Loading…</p>;
+  if (!data) {
+    return loadError
+      ? <div role="alert" className="max-w-3xl p-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
+          {loadError} <button type="button" onClick={firstLoad} className="underline font-medium">Try again</button>
+        </div>
+      : <p className="text-gray-500">Loading…</p>;
+  }
   return (
     <div className="space-y-5 max-w-3xl">
       <section className="bg-white rounded-xl border border-gray-200 p-5">
