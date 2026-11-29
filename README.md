@@ -63,9 +63,10 @@ pnpm --filter ./apps/api dev
 
 ## Integration tests
 
-The integration suite in `apps/api/test-int` runs the API against a real PostgreSQL.
-Use a throwaway database: the tests create and delete their own rows. Every outside
-service (Judge.me, the AI provider) is stubbed inside the tests.
+The integration suites in `apps/api/test-int` and `apps/worker/test-int` run the API and
+the worker against a real PostgreSQL. Use a throwaway database: the tests create and
+delete their own rows. Every outside service (Judge.me, the AI provider, the mail
+provider) is stubbed inside the tests.
 
 ```sh
 cd apps/api
@@ -74,6 +75,12 @@ DATABASE_URL=postgres://user@localhost:5432/eqence_test pnpm test:int
 ```
 
 `apps/api/scripts/test-int.sh` sets the test only settings the suite needs.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: lint,
+type check, build, unit tests, then the integration tests against a PostgreSQL 16
+service container. It uses no secrets.
 
 ## Deployment
 
