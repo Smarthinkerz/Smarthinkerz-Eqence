@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, test } from 'node:test';
 import pg from 'pg';
-import { tick } from '../src/outbox';
+import { tick, type Handler } from '../src/outbox';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const topic = `outboxtest.${randomBytes(4).toString('hex')}`;
@@ -16,7 +16,7 @@ const add = async (t: string, attempts = 0) =>
 const row = async (id: number) => (await pool.query(`select status, attempts, last_error, run_after > now() as later from outbox where id = $1`, [id])).rows[0];
 // Only this test's topics have handlers here; other pending rows in the dev database
 // are left for their own worker, so every tick is limited to rows we created.
-async function run(handlers: Record<string, (p: unknown) => Promise<void>>) {
+async function run(handlers: Record<string, Handler>) {
   await pool.query(`update outbox set run_after = now() + interval '1 hour' where status = 'pending' and topic not like $1 and run_after <= now()`, [`${topic}%`]);
   return tick(pool, handlers);
 }
@@ -43,4 +43,15 @@ test('the sixth failure moves the job to the failed list; a job with no handler 
   const o = await row(orphan);
   assert.equal(o.status, 'pending');
   assert.match(o.last_error, /no handler for topic/);
+});
+
+test('the handler is told the attempt number and whether this attempt is the last', async () => {
+  await add(`${topic}.info1`);
+  await add(`${topic}.info6`, 5);
+  const seen: Record<string, unknown> = {};
+  await run({
+    [`${topic}.info1`]: async (_p, job) => { seen.first = job; },
+    [`${topic}.info6`]: async (_p, job) => { seen.last = job; },
+  });
+  assert.deepEqual(seen, { first: { attempt: 1, final: false }, last: { attempt: 6, final: true } });
 });

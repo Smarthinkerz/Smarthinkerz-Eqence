@@ -13,19 +13,28 @@ async function markConnectionError(db: Db, connectionId: string, err: unknown) {
     .where(eq(connections.id, connectionId));
 }
 
-export function buildHandlers(db: Db): Record<string, Handler> {
+// Outside services are injectable so tests can stub them; production uses the defaults.
+export type HandlerDeps = {
+  connector: Pick<typeof judgeme, 'ingest' | 'fetchReview' | 'publish'>;
+  loadConnection: typeof loadConnection;
+  fetchImpl: typeof fetch;
+};
+
+export function buildHandlers(db: Db, overrides: Partial<HandlerDeps> = {}): Record<string, Handler> {
+  const deps: HandlerDeps = { connector: judgeme, loadConnection, fetchImpl: (...a) => fetch(...a), ...overrides };
+  const { connector } = deps;
   return {
     'system.noop': async () => {},
 
     // Full pass over a store's reviews. Upserts are idempotent, so retries are safe.
     'connection.sync': async (payload) => {
       const { connectionId } = payload as { connectionId: string };
-      const loaded = await loadConnection(db, connectionId);
+      const loaded = await deps.loadConnection(db, connectionId);
       if (!loaded || loaded.row.status === 'revoked') return;
       let cursor = null as Record<string, unknown> | null;
       try {
         for (let i = 0; i < MAX_PAGES_PER_SYNC; i++) {
-          const page = await judgeme.ingest(loaded.ctx, cursor);
+          const page = await connector.ingest(loaded.ctx, cursor);
           await upsertInteractions(db, { id: connectionId, tenantId: loaded.row.tenantId, source: loaded.row.source }, page.interactions);
           cursor = page.cursor;
           if (!page.hasMore) break;
@@ -41,9 +50,9 @@ export function buildHandlers(db: Db): Record<string, Handler> {
     // A verified webhook named a review: fetch the authoritative copy and upsert it.
     'judgeme.review': async (payload) => {
       const { connectionId, reviewId } = payload as { connectionId: string; reviewId: string };
-      const loaded = await loadConnection(db, connectionId);
+      const loaded = await deps.loadConnection(db, connectionId);
       if (!loaded || loaded.row.status !== 'active') return;
-      const item = await judgeme.fetchReview(loaded.ctx, reviewId);
+      const item = await connector.fetchReview(loaded.ctx, reviewId);
       await upsertInteractions(db, { id: connectionId, tenantId: loaded.row.tenantId, source: loaded.row.source }, [item]);
     },
 
@@ -52,18 +61,18 @@ export function buildHandlers(db: Db): Record<string, Handler> {
       await classifyInteraction(db, aiConfigFromEnv(), interactionId);
     },
 
-    'response.publish': async (payload) => {
+    'response.publish': async (payload, job) => {
       const { responseId } = payload as { responseId: string };
       const [r] = await db.select().from(responses).where(eq(responses.id, responseId));
       if (!r || r.status !== 'approved') return; // rejected or already published meanwhile
       const [it] = await db.select().from(interactions).where(eq(interactions.id, r.interactionId));
-      const loaded = it?.connectionId ? await loadConnection(db, it.connectionId) : null;
+      const loaded = it?.connectionId ? await deps.loadConnection(db, it.connectionId) : null;
       if (!it || !loaded) {
         await db.update(responses).set({ status: 'failed', error: 'source connection no longer exists', updatedAt: new Date() }).where(eq(responses.id, r.id));
         return;
       }
       try {
-        const out = await judgeme.publish(loaded.ctx, { interactionExternalId: it.externalId, channelType: it.channelType }, r.body);
+        const out = await connector.publish(loaded.ctx, { interactionExternalId: it.externalId, channelType: it.channelType }, r.body);
         await db.update(responses).set({ status: 'published', publishedAt: new Date(), externalId: out.externalId, error: null, updatedAt: new Date() })
           .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
         await db.update(interactions).set({ status: 'responded' }).where(eq(interactions.id, it.id));
@@ -74,7 +83,13 @@ export function buildHandlers(db: Db): Record<string, Handler> {
           await db.update(responses).set({ status: 'failed', error: message.slice(0, 500), updatedAt: new Date() }).where(eq(responses.id, r.id));
           return;
         }
-        throw err; // network or 5xx: the outbox retries with backoff
+        // Network or 5xx: the outbox retries with backoff. On the last attempt, mark the reply
+        // failed too, so it does not sit as "approved" forever after the job is dead-lettered.
+        if (job?.final) {
+          await db.update(responses).set({ status: 'failed', error: message.slice(0, 500), updatedAt: new Date() })
+            .where(and(eq(responses.id, r.id), eq(responses.status, 'approved')));
+        }
+        throw err;
       }
     },
 
@@ -91,7 +106,7 @@ export function buildHandlers(db: Db): Record<string, Handler> {
       const excerpt = row.it.body.slice(0, 400);
       const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const link = `${process.env.WEB_URL || 'https://www.eqence.com'}/app/inbox?i=${row.it.id}`;
-      const res = await fetch('https://api.resend.com/emails', {
+      const res = await deps.fetchImpl('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({

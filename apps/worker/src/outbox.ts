@@ -3,9 +3,12 @@
 // handler for its topic, retry with exponential backoff, dead-letter after MAX_ATTEMPTS.
 import type pg from 'pg';
 
-export type Handler = (payload: unknown) => Promise<void>;
+// attempt counts from 1. final is true on the attempt after which a failure dead-letters
+// the job, so a handler can leave a visible error on its own row before that happens.
+export type JobInfo = { attempt: number; final: boolean };
+export type Handler = (payload: unknown, job: JobInfo) => Promise<void>;
 
-const MAX_ATTEMPTS = 6;
+export const MAX_ATTEMPTS = 6;
 const BATCH = 10;
 
 export function backoffSeconds(attempts: number): number {
@@ -25,7 +28,7 @@ export async function tick(pool: pg.Pool, handlers: Record<string, Handler>): Pr
       const handler = handlers[row.topic];
       try {
         if (!handler) throw new Error(`no handler for topic "${row.topic}"`);
-        await handler(row.payload);
+        await handler(row.payload, { attempt: row.attempts + 1, final: row.attempts + 1 >= MAX_ATTEMPTS });
         await client.query(`update outbox set status = 'done', attempts = attempts + 1, last_error = null where id = $1`, [row.id]);
       } catch (err) {
         const attempts = row.attempts + 1;

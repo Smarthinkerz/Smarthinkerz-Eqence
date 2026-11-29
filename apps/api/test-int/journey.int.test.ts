@@ -93,7 +93,7 @@ async function drain() {
          or payload->>'responseId' in (select id::text from responses where tenant_id = $2)) order by id`, [connId, tenantId]);
     if (rows.length === 0) return;
     for (const r of rows) {
-      await handlers[r.topic](r.payload);
+      await handlers[r.topic](r.payload, { attempt: 1, final: false });
       await pool.query(`update outbox set status = 'done', attempts = attempts + 1 where id = $1`, [r.id]);
     }
   }
