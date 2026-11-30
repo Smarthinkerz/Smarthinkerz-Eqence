@@ -116,27 +116,33 @@ function SecurityBody() {
   const [ban, setBan] = useState({ ip: '', reason: '', hours: 24 });
   const [key, setKey] = useState({ label: '', scopes: '', ipAllowlist: '', ratePerMin: 60 });
   const [issued, setIssued] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Never rejects: a failed load is shown with Try again, so a reload after an action that
+  // worked cannot turn that action's success message into a failure.
   const load = useCallback(() => Promise.all([
     api<{ sessions: AdminSession[] }>('/api/v1/admin/sessions').then((r) => setSessions(r.sessions)),
     api<{ bans: Ban[]; yourIp: string }>('/api/v1/admin/bans').then(setBans),
     api<{ keys: ApiKeyRow[] }>('/api/v1/admin/api-keys').then((r) => setKeys(r.keys)),
-  ]), []);
+  ]).then(() => setLoadError(null))
+    .catch((e) => setLoadError(errorText(e, 'Could not load sessions, bans and keys.'))), []);
   useEffect(() => { load(); }, [load]);
 
   const run = async (what: string, fn: () => Promise<unknown>) => {
     setNote(null);
-    try { await fn(); setNote({ ok: true, text: what }); await load(); }
-    catch (e) { setNote({ ok: false, text: errText(e, 'That did not work') }); }
+    try { await fn(); } catch (e) { setNote({ ok: false, text: errText(e, 'That did not work') }); return; }
+    setNote({ ok: true, text: what });
+    await load();
   };
 
   return (
     <div className="space-y-5">
       <AdminTabs active="security" />
       <Notice note={note} />
+      {loadError && <LoadError message={loadError} onRetry={() => load()} />}
 
       <section className={card}>
-        <h2 className="px-5 pt-4 font-semibold text-gray-900">Active sessions <span className="text-sm font-normal text-gray-500">({sessions?.length ?? 0})</span></h2>
+        <h2 className="px-5 pt-4 font-semibold text-gray-900">Active sessions {sessions && <span className="text-sm font-normal text-gray-500">({sessions.length})</span>}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm mt-2">
             <thead className="bg-gray-50"><tr><th className={th}>Account</th><th className={th}>Device</th><th className={th}>Address</th><th className={th}>Since</th><th className={th}></th></tr></thead>
@@ -164,8 +170,8 @@ function SecurityBody() {
       </section>
 
       <section className={`${card} p-5`}>
-        <h2 className="font-semibold text-gray-900">Banned addresses <span className="text-sm font-normal text-gray-500">({bans?.bans.length ?? 0})</span></h2>
-        <p className="text-sm text-gray-600 mt-1">A banned address cannot open the app or sign in until the ban ends. Your address is {bans?.yourIp ?? '…'} and cannot be banned.</p>
+        <h2 className="font-semibold text-gray-900">Banned addresses {bans && <span className="text-sm font-normal text-gray-500">({bans.bans.length})</span>}</h2>
+        <p className="text-sm text-gray-600 mt-1">A banned address cannot open the app or sign in until the ban ends. {bans ? `Your address is ${bans.yourIp} and cannot be banned.` : 'Your own address cannot be banned.'}</p>
         <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(`${ban.ip} banned for ${ban.hours} hours.`, async () => { await api('/api/v1/admin/bans', { method: 'POST', body: ban }); setBan({ ip: '', reason: '', hours: 24 }); }); }}>
           <label className="text-xs text-gray-700">IP address<input required className={`${input} block mt-1 w-48`} placeholder="203.0.113.9" value={ban.ip} onChange={(e) => setBan({ ...ban, ip: e.target.value })} /></label>
           <label className="text-xs text-gray-700">Reason<input className={`${input} block mt-1 w-56`} maxLength={200} value={ban.reason} onChange={(e) => setBan({ ...ban, reason: e.target.value })} /></label>
@@ -255,21 +261,25 @@ function Light({ ok, label, detail }: { ok: boolean; label: string; detail: stri
 
 function SystemBody() {
   const [sys, setSys] = useState<System | null>(null);
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobs, setJobs] = useState<Job[] | null>(null);
   const [note, setNote] = useState<Note>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Never rejects; a failed load (first or a 30 second refresh) is shown with Try again and
+  // does not replace the result of a replay.
   const load = useCallback(() => Promise.all([
     api<System>('/api/v1/admin/system').then(setSys),
     api<{ jobs: Job[] }>('/api/v1/admin/jobs').then((r) => setJobs(r.jobs)),
-  ]).catch((e) => setNote({ ok: false, text: errText(e, 'Could not load') })), []);
+  ]).then(() => setLoadError(null))
+    .catch((e) => setLoadError(errorText(e, 'Could not load the system status.'))), []);
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
 
   async function replay(body: { ids?: number[]; all?: boolean }) {
     setNote(null);
-    try {
-      const r = await api<{ replayed: number }>('/api/v1/admin/jobs/replay', { method: 'POST', body });
-      setNote({ ok: true, text: `${r.replayed} job${r.replayed === 1 ? '' : 's'} put back in the queue.` });
-      await load();
-    } catch (e) { setNote({ ok: false, text: errText(e, 'Replay failed') }); }
+    let r: { replayed: number };
+    try { r = await api<{ replayed: number }>('/api/v1/admin/jobs/replay', { method: 'POST', body }); }
+    catch (e) { setNote({ ok: false, text: errText(e, 'Replay failed') }); return; }
+    setNote({ ok: true, text: `${r.replayed} job${r.replayed === 1 ? '' : 's'} put back in the queue.` });
+    await load();
   }
 
   const up = (s: number) => (s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor((s % 86400) / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.floor(s / 60)} min`);
@@ -285,7 +295,8 @@ function SystemBody() {
         <button className={btn} onClick={() => load()}>Refresh</button>
       </div>
       <Notice note={note} />
-      {!sys ? <p className="text-gray-500">Loading…</p> : (
+      {loadError && <LoadError message={loadError} onRetry={() => load()} />}
+      {!sys ? (!loadError && <p className="text-gray-500">Loading…</p>) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Light ok label="API" detail={`Up ${up(sys.api.uptimeSeconds)} · ${sys.api.memoryMb} MB · ${sys.api.release ?? 'release unknown'}`} />
@@ -308,10 +319,10 @@ function SystemBody() {
       )}
       <section className={card}>
         <div className="px-5 pt-4 flex items-center justify-between">
-          <h2 className="font-semibold text-gray-900">Failed jobs <span className="text-sm font-normal text-gray-500">({jobs.length})</span></h2>
-          {jobs.length > 0 && <button className={btn} onClick={() => confirm('Retry every failed job?') && replay({ all: true })}>Retry all</button>}
+          <h2 className="font-semibold text-gray-900">Failed jobs {jobs && <span className="text-sm font-normal text-gray-500">({jobs.length})</span>}</h2>
+          {!!jobs?.length && <button className={btn} onClick={() => confirm('Retry every failed job?') && replay({ all: true })}>Retry all</button>}
         </div>
-        {jobs.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">No failed jobs. A job lands here after six failed attempts.</p> : (
+        {!jobs ? <p className="px-5 py-4 text-sm text-gray-500">{loadError ? 'Not loaded.' : 'Loading…'}</p> : jobs.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">No failed jobs. A job lands here after six failed attempts.</p> : (
           <ul className="mt-2 divide-y divide-gray-100 text-sm">
             {jobs.map((j) => (
               <li key={j.id} className="px-5 py-2 flex flex-wrap items-start justify-between gap-2">

@@ -1,10 +1,12 @@
 // Admin dashboard: where the footer "Admin Login" lands. Overview counts and the way in
 // to the front-page editor and the blog manager.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../lib/api';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
+import { errorText } from '../../lib/errors';
+import LoadError from '../../components/LoadError';
 
 interface Overview {
   blog: { published: number; drafts: number; latest: { slug: string; titleEn: string; status: string; updatedAt: string } | null };
@@ -30,7 +32,11 @@ export default function AdminDashboard() {
 function Body({ name }: { name: string }) {
   const [o, setO] = useState<Overview | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { api<Overview>('/api/v1/admin/overview').then(setO).catch((e) => setError(e instanceof Error ? e.message : 'Could not load')); }, []);
+  const load = useCallback(() => {
+    setError('');
+    api<Overview>('/api/v1/admin/overview').then(setO).catch((e) => setError(errorText(e, 'Could not load the overview.')));
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div className="space-y-6">
@@ -39,7 +45,7 @@ function Body({ name }: { name: string }) {
         <h1 className="text-xl font-bold text-gray-900">Admin dashboard</h1>
         <p className="text-sm text-gray-600">Signed in as {name}.</p>
       </div>
-      {error && <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
+      {error && <LoadError message={error} onRetry={load} />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Link href="/app/admin/content" className="block rounded-xl border-2 border-gray-100 bg-white p-5 hover:border-[#C41E3A]">
