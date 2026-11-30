@@ -97,8 +97,18 @@ function Body({ me }: { me: Me }) {
 function ViewAs() {
   const [state, setState] = useState<{ current: string; options: string[] } | null>(null);
   const [note, setNote] = useState<Note>(null);
-  useEffect(() => { api<{ current: string; options: string[] }>('/api/v1/me/view-as').then(setState).catch(() => {}); }, []);
-  if (!state) return null;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadState = () => {
+    setLoadError(null);
+    api<{ current: string; options: string[] }>('/api/v1/me/view-as').then(setState)
+      .catch((err) => setLoadError(errorText(err, 'Could not load the plan you are viewing as.')));
+  };
+  useEffect(loadState, []);
+  if (!state) {
+    return loadError
+      ? <section className={card}><h2 className="font-semibold text-gray-900">View the product as a plan</h2><div className="mt-3"><LoadError message={loadError} onRetry={loadState} /></div></section>
+      : null;
+  }
   const label = (o: string) => (o === 'unlimited' ? 'Unlimited (super user)' : o === 'none' ? 'No plan' : o.replace('eqence-', '').replace(/^./, (c) => c.toUpperCase()));
   return (
     <section className={card}>

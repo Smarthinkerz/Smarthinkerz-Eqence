@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { delayLabel } from '../../lib/sequences';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
 interface Step { delayMinutes: number; body: string }
@@ -33,6 +34,8 @@ function Body() {
     load().catch((err) => setLoadError(errorText(err, 'Could not load your sequences.')));
   };
   useEffect(firstLoad, []);
+  // After a change: the list stays on screen and a failed refresh says so separately.
+  const reload = () => { load().catch((err) => setLoadError(`Your change was saved, but the list could not be refreshed. ${errorText(err, '')}`.trim())); };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -43,14 +46,16 @@ function Body() {
       await api(id ? `/api/v1/sequences/${id}` : '/api/v1/sequences', { method: id ? 'PUT' : 'POST', body });
       setDraft(null);
       setNote({ ok: true, text: 'Sequence saved.' });
-      await load();
-    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); } finally { setBusy(false); }
+    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); return; } finally { setBusy(false); }
+    // Outside the try: a failed reload must not read as a failed save.
+    reload();
   }
 
   async function remove(s: Sequence) {
     if (!confirm(`Delete the sequence "${s.name}"?`)) return;
-    try { await api(`/api/v1/sequences/${s.id}`, { method: 'DELETE' }); await load(); }
-    catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); }
+    try { await api(`/api/v1/sequences/${s.id}`, { method: 'DELETE' }); }
+    catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); return; }
+    reload();
   }
 
   const setStep = (i: number, patch: Partial<Step>) => draft && setDraft({ ...draft, steps: draft.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
@@ -64,6 +69,7 @@ function Body() {
   }
   return (
     <div className="space-y-5 max-w-3xl">
+      {loadError && <LoadError message={loadError} onRetry={firstLoad} />}
       <section className="bg-white rounded-xl border border-gray-200 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-lg font-bold text-gray-900">Auto-DM sequences</h1>
