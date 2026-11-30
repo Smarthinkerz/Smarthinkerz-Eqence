@@ -61,6 +61,24 @@ node --import tsx src/migrate.ts ../../packages/db/migrations
 pnpm --filter ./apps/api dev
 ```
 
+## Request limits
+
+Apart from the auth routes, the API counts requests in the `rate_counters` table
+(`withinLimit` in `apps/api/src/security.ts`) and answers 429 with a plain message once a limit is
+reached. Each window starts with the first request in it.
+
+| What                                   | Limit                                                                                                                                                                         | Counted per              | Defined in                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------- |
+| Auth routes (sign in, sign up, reset)  | 100 a minute overall plus Better Auth's stricter built in rules for sign in and reset; kept by Better Auth, not `rate_counters`; `AUTH_RATE_LIMIT=off` turns it off for tests | client address           | `apps/api/src/auth.ts`                    |
+| Two factor codes                       | 5 wrong codes lock the account for 15 minutes                                                                                                                                 | account                  | `apps/api/src/auth.ts`                    |
+| Password reset and confirmation emails | 5 an hour; over it the request still succeeds but no email is sent                                                                                                            | recipient address        | `AUTH_MAIL_LIMIT`, `apps/api/src/auth.ts` |
+| Connect a Judge.me store               | 10 an hour, failed attempts included                                                                                                                                          | workspace                | `WRITE_LIMITS`, `apps/api/src/routes.ts`  |
+| Sync a connected store                 | 3 every 10 minutes                                                                                                                                                            | connection               | `WRITE_LIMITS`, `apps/api/src/routes.ts`  |
+| AI reply drafts                        | 20 a minute                                                                                                                                                                   | workspace                | `WRITE_LIMITS`, `apps/api/src/routes.ts`  |
+| Admin blog AI help                     | 10 a minute per admin, 150 a day for all admins                                                                                                                               | admin, then all          | `BLOG_AI_LIMITS`, `apps/api/src/cms.ts`   |
+| Site assistant (`/api/chat`)           | 6 a minute, 40 an hour, 3,000 a day in total (`CHAT_DAILY_CAP`)                                                                                                               | client address, then all | `apps/api/src/publicApi.ts`               |
+| Public demo (`/api/demo-chat`)         | 4 a minute, 20 an hour, 1,500 a day in total (`DEMO_DAILY_CAP`)                                                                                                               | client address, then all | `apps/api/src/publicApi.ts`               |
+
 ## Integration tests
 
 The integration suites in `apps/api/test-int` and `apps/worker/test-int` run the API and
