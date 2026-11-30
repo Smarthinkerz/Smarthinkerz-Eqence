@@ -4,6 +4,7 @@
 // JavaScript still read the product facts.
 import { SITE_LADDER } from '../../../packages/core/src/pricing';
 import { FAQ } from './faq';
+import { lowestMonthlyUsd } from '../lib/plans';
 
 export { SITE_LADDER };
 
@@ -17,7 +18,7 @@ const DEFAULT_DESCRIPTION = "Eqence imports your Shopify store's Judge.me review
 
 export const PAGES: PageMeta[] = [
   { path: '/', title: 'Eqence: Review replies for Shopify stores, in Arabic and English', description: DEFAULT_DESCRIPTION },
-  { path: '/pricing', title: 'Pricing | Eqence', description: 'Eqence pricing: importing and analyzing your Judge.me reviews is free; plans for AI drafted replies in Arabic and English start at $29 a month, with two months free on annual billing.' },
+  { path: '/pricing', title: 'Pricing | Eqence', description: `Eqence pricing: importing and analyzing your Judge.me reviews is free; plans for AI drafted replies in Arabic and English start at $${lowestMonthlyUsd()} a month, with two months free on annual billing.` },
   { path: '/faq', title: 'Questions and answers | Eqence', description: 'How Eqence connects to Judge.me, drafts Arabic and English replies to Shopify product reviews, waits for your approval, flags negative reviews, and what the plans cost.' },
   { path: '/about', title: 'About Eqence', description: 'Eqence is a web app for Shopify stores that use Judge.me: it imports product reviews, labels their sentiment and drafts replies in Arabic or English for you to approve. Made by SmarThinkerz.' },
   { path: '/contact', title: 'Contact | Eqence', description: 'Contact the Eqence team at reply@smarthinkerz.com with questions about Eqence, your account or the plans.' },
