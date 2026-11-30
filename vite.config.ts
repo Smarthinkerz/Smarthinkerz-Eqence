@@ -4,7 +4,9 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin()];
+// jsxLocPlugin tags every element with its source file and line (data-loc) for the editor.
+// Dev server only: a production build must not publish the source layout or carry the extra bytes.
+const plugins = [react(), tailwindcss(), { ...jsxLocPlugin(), apply: "serve" as const }];
 
 export default defineConfig({
   plugins,
