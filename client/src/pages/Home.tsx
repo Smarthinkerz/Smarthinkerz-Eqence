@@ -6,19 +6,14 @@ import SiteFooter from '../components/SiteFooter';
 import SiteNav from '../components/SiteNav';
 import DemoChat from '../components/DemoChat';
 import SiteChat from '../components/SiteChat';
+import { planCards } from '../lib/plans';
 
 const HERO_BACKGROUND_VIDEO_URL = '/media/eqence-hero-mobile.mp4';
 const HOW_IT_WORKS_BACKGROUND_VIDEO_URL = '/media/eqence-how-it-works.mp4';
 type BackgroundVideoId = 'hero' | 'how-it-works';
 type BackgroundVideo = { id: BackgroundVideoId; video: HTMLVideoElement; setPlaying: (playing: boolean) => void };
 
-const pricingPlans = [
-  { id: 'starter', name: 'Starter', price: 29, replies: 100, sources: 1, popular: false },
-  { id: 'basic', name: 'Basic', price: 59, replies: 500, sources: 3, popular: false },
-  { id: 'advance', name: 'Advance', price: 99, replies: 2000, sources: 5, popular: false },
-  { id: 'premium', name: 'Premium', price: 199, replies: 10000, sources: 10, popular: false },
-  { id: 'enterprise', name: 'Enterprise', price: 499, replies: -1, sources: -1, popular: false },
-];
+const pricingPlans = planCards().map((plan) => ({ ...plan, popular: false }));
 
 export default function Home({ section }: { section?: string; params?: unknown } = {}) {
   const { t, setting, contentLoaded } = useI18n();
@@ -288,7 +283,7 @@ export default function Home({ section }: { section?: string; params?: unknown }
                     </li>
                   ))}
                 </ul>
-                {plan.id === 'enterprise' ? (
+                {plan.contactOnly ? (
                   <a href="mailto:reply@smarthinkerz.com?subject=Eqence%20Enterprise"
                     className="block text-center py-3 rounded-lg font-semibold text-sm border-2 border-gray-200 text-gray-700 hover:border-[#C41E3A] hover:text-[#C41E3A] transition-all duration-150">
                     {t('pricing.contact')}
