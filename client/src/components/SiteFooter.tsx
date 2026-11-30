@@ -15,7 +15,7 @@ export default function SiteFooter() {
           <p className="text-sm leading-relaxed">{t('hero.subtitle')}</p>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-white mb-3">{t('footer.product')}</h4>
+          <h2 className="text-sm font-semibold text-white mb-3">{t('footer.product')}</h2>
           <ul className="space-y-2 text-sm">
             <li><a href="/#features" className="hover:text-white transition-colors">{t('nav.features')}</a></li>
             <li><a href="/#how-it-works" className="hover:text-white transition-colors">{t('howit.title')}</a></li>
@@ -25,7 +25,7 @@ export default function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-white mb-3">{t('footer.company')}</h4>
+          <h2 className="text-sm font-semibold text-white mb-3">{t('footer.company')}</h2>
           <ul className="space-y-2 text-sm">
             <li><Link href="/about" className="hover:text-white transition-colors">{t('nav.about')}</Link></li>
             <li><Link href="/contact" className="hover:text-white transition-colors">{t('nav.contact')}</Link></li>
@@ -33,7 +33,7 @@ export default function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h4 className="text-sm font-semibold text-white mb-3">{t('footer.support')}</h4>
+          <h2 className="text-sm font-semibold text-white mb-3">{t('footer.support')}</h2>
           <ul className="space-y-2 text-sm">
             <li><Link href="/app/sign-in" className="hover:text-white transition-colors">{t('nav.login')}</Link></li>
             <li><AdminLoginDialog label={t('footer.admin')} className="hover:text-white transition-colors" /></li>

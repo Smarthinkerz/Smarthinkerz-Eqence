@@ -44,7 +44,7 @@ export default function SignIn() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-gray-50">
+    <main className="min-h-screen flex items-center justify-center p-6 bg-gray-50">
       <div className="w-full max-w-md">
         <Link href="/" className="text-[#C41E3A] font-bold text-2xl">Eqence</Link>
         <h1 className="text-2xl font-bold text-gray-900 mt-6 mb-6">
@@ -84,6 +84,6 @@ export default function SignIn() {
           {mode !== 'in' && <button className="text-[#C41E3A] hover:underline" onClick={() => setMode('in')}>Back to sign in</button>}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

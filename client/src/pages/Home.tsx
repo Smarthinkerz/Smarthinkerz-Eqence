@@ -108,6 +108,7 @@ export default function Home({ section }: { section?: string; params?: unknown }
     <div className="min-h-screen bg-white">
       <SiteNav />
 
+      <main id="main" tabIndex={-1} className="outline-none">
       {/* Silent hero product motion supplied by the user, with foreground content retained above it. */}
       <section
         aria-label="Eqence product experience"
@@ -299,6 +300,8 @@ export default function Home({ section }: { section?: string; params?: unknown }
           </div>
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <SiteFooter />
