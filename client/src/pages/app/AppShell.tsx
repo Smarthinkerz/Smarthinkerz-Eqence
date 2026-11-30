@@ -41,13 +41,16 @@ export default function AppShell({ children, admin = false }: { children: (me: M
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 min-w-0">
             <Link href="/app" className="text-xl font-bold text-[#C41E3A]">Eqence</Link>
-            <nav className="flex gap-1 overflow-x-auto">
-              {[...nav, ...(me.user.role === 'admin' || me.user.isSuperUser ? [{ href: '/app/admin', label: 'Admin' }] : [])].map((n) => (
-                <Link key={n.href} href={n.href}
-                  className={`px-3 py-1.5 rounded-md text-sm whitespace-nowrap ${location === n.href || (n.label === 'Admin' && location.startsWith('/app/admin')) ? 'bg-red-50 text-[#C41E3A] font-semibold' : 'text-gray-600 hover:text-gray-900'}`}>
-                  {n.label}
-                </Link>
-              ))}
+            <nav aria-label="App" className="flex gap-1 overflow-x-auto">
+              {[...nav, ...(me.user.role === 'admin' || me.user.isSuperUser ? [{ href: '/app/admin', label: 'Admin' }] : [])].map((n) => {
+                const active = location === n.href || (n.label === 'Admin' && location.startsWith('/app/admin'));
+                return (
+                  <Link key={n.href} href={n.href} aria-current={active ? 'page' : undefined}
+                    className={`px-3 py-1.5 rounded-md text-sm whitespace-nowrap ${active ? 'bg-red-50 text-[#C41E3A] font-semibold' : 'text-gray-600 hover:text-gray-900'}`}>
+                    {n.label}
+                  </Link>
+                );
+              })}
             </nav>
           </div>
           <div className="flex items-center gap-3 text-sm">
@@ -59,7 +62,7 @@ export default function AppShell({ children, admin = false }: { children: (me: M
           </div>
         </div>
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-6">
+      <main id="main" className="max-w-6xl mx-auto px-4 py-6">
         {admin && !(me.user.role === 'admin' || me.user.isSuperUser)
           ? <p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-700">This area is for Eqence administrators.</p>
           : admin && !me.user.twoFactorEnabled

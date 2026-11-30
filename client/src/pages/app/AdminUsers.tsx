@@ -53,13 +53,13 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
         <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-              <tr><th className="px-4 py-2">Account</th><th className="px-4 py-2">Role</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Security</th><th className="px-4 py-2">Joined</th><th className="px-4 py-2"></th></tr>
+              <tr><th className="px-4 py-2">Account</th><th className="px-4 py-2">Role</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Security</th><th className="px-4 py-2">Joined</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {rows.map((u) => {
                 const locked = u.id === myId || (u.isSuperUser && !iAmSuper);
                 return (
-                  <tr key={u.id} className={u.disabled ? 'bg-gray-50 text-gray-400' : ''}>
+                  <tr key={u.id} className={u.disabled ? 'bg-gray-50 text-gray-500' : ''}>
                     <td className="px-4 py-2">
                       <div className="font-medium text-gray-900">{u.name}</div>
                       <div className="text-xs text-gray-500">{u.email}{u.migratedFromC2c ? ' · from C2C' : ''}{u.emailVerified ? '' : ' · email not confirmed'}</div>
@@ -69,7 +69,7 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
                     <td className="px-4 py-2 text-xs">{u.twoFactorEnabled ? '2FA on' : '2FA off'}</td>
                     <td className="px-4 py-2 text-xs">{new Date(u.createdAt).toLocaleDateString()}</td>
                     <td className="px-4 py-2 whitespace-nowrap text-right">
-                      {locked ? <span className="text-xs text-gray-400">{u.id === myId ? 'you' : 'super user'}</span> : (
+                      {locked ? <span className="text-xs text-gray-500">{u.id === myId ? 'you' : 'super user'}</span> : (
                         <div className="flex justify-end gap-2">
                           {!u.isSuperUser && (u.role === 'admin'
                             ? <button className={btn} onClick={() => change(u, { role: 'user' }, 'Remove admin role from')}>Make user</button>

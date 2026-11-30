@@ -207,7 +207,7 @@ function EditBody() {
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">Cover image</h2>
             {post.coverUrl && <img src={post.coverUrl} alt="" className="w-full rounded-lg" />}
-            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busy}
+            <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload a cover image" disabled={!!busy}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} className="text-sm" />
             <p className="text-xs text-gray-500">PNG, JPEG or WebP, up to 4 MB. 1600×1000 works well.</p>
             {post.coverUrl && <button className="text-xs text-gray-500 hover:text-gray-800" onClick={() => set('coverUrl', '')}>Remove cover</button>}

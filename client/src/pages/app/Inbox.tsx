@@ -69,6 +69,7 @@ function InboxBody() {
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">Inbox</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 flex-wrap">
           {filters.map((f) => (
@@ -141,10 +142,10 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
           {row.authorName ? ' · ' : ''}{sourceLabel[row.source] ?? row.source} {channelLabel[row.channelType] ?? row.channelType}{row.manual ? ' · added by hand' : ''}
         </span>
         {row.subject && <span className="text-gray-500">on {row.subject}</span>}
-        <span className="text-gray-400 ms-auto">{new Date(row.postedAt).toLocaleDateString()}</span>
+        <span className="text-gray-500 ms-auto">{new Date(row.postedAt).toLocaleDateString()}</span>
       </div>
-      {row.title && <h3 className="mt-2 font-semibold text-gray-900" dir="auto">{row.title}</h3>}
-      <p className="mt-1 text-gray-800 whitespace-pre-line" dir="auto">{row.body || <i className="text-gray-400">No text, rating only.</i>}</p>
+      {row.title && <h2 className="mt-2 font-semibold text-gray-900" dir="auto">{row.title}</h2>}
+      <p className="mt-1 text-gray-800 whitespace-pre-line" dir="auto">{row.body || <i className="text-gray-500">No text, rating only.</i>}</p>
 
       {sent && (
         <div className="mt-4 rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm">

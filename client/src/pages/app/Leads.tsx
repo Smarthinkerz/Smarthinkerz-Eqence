@@ -24,7 +24,7 @@ export const ago = (iso: string | null) => {
 };
 
 export function ScoreBadge({ score, hot = 70 }: { score: number | null; hot?: number }) {
-  if (score == null) return <span className="text-gray-400">-</span>;
+  if (score == null) return <span className="text-gray-500">-</span>;
   const cls = score >= hot ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : score >= 40 ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-gray-50 text-gray-600 border-gray-200';
   return <span className={`inline-block min-w-[2.25rem] text-center px-2 py-0.5 rounded border text-xs font-semibold ${cls}`}>{score}</span>;
 }
@@ -80,6 +80,7 @@ function Body() {
   const s = data.stats;
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Leads</h1>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Leads" value={s.total} />
         <Stat label={`Hot leads (score ${data.hotScore}+)`} value={s.hot} />
@@ -107,7 +108,7 @@ function Body() {
         <div className="overflow-x-auto bg-white rounded-xl border border-gray-200">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-              <tr><th className="px-4 py-2">Lead</th><th className="px-4 py-2">Source</th><th className="px-4 py-2">Score</th><th className="px-4 py-2">Intent</th><th className="px-4 py-2">Stage</th><th className="px-4 py-2">Last activity</th><th className="px-4 py-2"></th></tr>
+              <tr><th className="px-4 py-2">Lead</th><th className="px-4 py-2">Source</th><th className="px-4 py-2">Score</th><th className="px-4 py-2">Intent</th><th className="px-4 py-2">Stage</th><th className="px-4 py-2">Last activity</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {data.leads.map((l) => (

@@ -137,6 +137,7 @@ function SecurityBody() {
 
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Security</h1>
       <AdminTabs active="security" />
       <Notice note={note} />
       {loadError && <LoadError message={loadError} onRetry={() => load()} />}
@@ -145,7 +146,7 @@ function SecurityBody() {
         <h2 className="px-5 pt-4 font-semibold text-gray-900">Active sessions {sessions && <span className="text-sm font-normal text-gray-500">({sessions.length})</span>}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm mt-2">
-            <thead className="bg-gray-50"><tr><th className={th}>Account</th><th className={th}>Device</th><th className={th}>Address</th><th className={th}>Since</th><th className={th}></th></tr></thead>
+            <thead className="bg-gray-50"><tr><th className={th}>Account</th><th className={th}>Device</th><th className={th}>Address</th><th className={th}>Since</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-gray-100">
               {(sessions ?? []).map((s) => (
                 <tr key={s.id}>
@@ -154,7 +155,7 @@ function SecurityBody() {
                   <td className={`${td} text-xs`}>{s.ipAddress ?? '-'}</td>
                   <td className={`${td} text-xs whitespace-nowrap`}>{when(s.createdAt)}</td>
                   <td className={`${td} text-right whitespace-nowrap`}>
-                    {s.current ? <span className="text-xs text-gray-400">this session</span> : (
+                    {s.current ? <span className="text-xs text-gray-500">this session</span> : (
                       <div className="flex justify-end gap-2">
                         <button className={btn} onClick={() => confirm(`End this session of ${s.email}?`) && run('Session ended.', () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { sessionId: s.id } }))}>End</button>
                         <button className={btn} onClick={() => confirm(`Sign ${s.email} out everywhere?`) && run(`${s.email} signed out everywhere.`, () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { userId: s.userId } }))}>End all</button>
@@ -217,7 +218,7 @@ function SecurityBody() {
         {!!keys?.length && (
           <ul className="mt-4 divide-y divide-gray-100 text-sm">
             {keys.map((k) => (
-              <li key={k.id} className={`py-2 flex flex-wrap items-center justify-between gap-2 ${k.revoked ? 'text-gray-400' : ''}`}>
+              <li key={k.id} className={`py-2 flex flex-wrap items-center justify-between gap-2 ${k.revoked ? 'text-gray-500' : ''}`}>
                 <span><b className="font-mono">eqk_{k.keyId}_…</b>{k.label ? ` · ${k.label}` : ''}
                   <span className="text-gray-500"> · {k.ratePerMin}/min{k.scopes.length ? ` · ${k.scopes.join(', ')}` : ''}{k.ipAllowlist.length ? ` · only from ${k.ipAllowlist.join(', ')}` : ''} · last used {when(k.lastUsedAt)} · by {k.ownerEmail}</span></span>
                 {k.revoked ? <span className="text-xs">revoked</span>

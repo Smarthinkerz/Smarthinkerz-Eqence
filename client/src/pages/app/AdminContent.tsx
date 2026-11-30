@@ -71,6 +71,7 @@ function Body() {
   );
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Site content</h1>
       <AdminTabs active="content" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Language" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">
@@ -128,7 +129,7 @@ function Body() {
                   {k.endsWith('.image') && (
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       {v && <img src={v} alt="" className="h-16 w-28 rounded object-cover" />}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="text-xs" onChange={async (e) => {
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="text-xs" aria-label={`Upload a new image for ${k}`} onChange={async (e) => {
                         const f = e.target.files?.[0]; e.target.value = '';
                         if (!f) return;
                         const fd = new FormData(); fd.append('file', f);
