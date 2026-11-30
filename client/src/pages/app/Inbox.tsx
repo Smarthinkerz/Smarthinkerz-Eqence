@@ -4,7 +4,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError, type InteractionRow, type ReplyRow } from '../../lib/api';
+import { errorText } from '../../lib/errors';
 import { failedReplyNotice } from '../../lib/replyStatus';
+import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
 const sentimentStyle: Record<string, string> = {
@@ -42,6 +44,8 @@ function InboxBody() {
   const [channel, setChannel] = useState('');
   const [rows, setRows] = useState<InteractionRow[] | null>(null);
   const [usage, setUsage] = useState<{ limit: number; used: number } | null>(null);
+  // Set when loading fails; the page then says so instead of staying on "Loading" or showing old rows as current.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const q = `?status=${filter}&channel=${channel}`;
@@ -51,15 +55,17 @@ function InboxBody() {
     ]);
     setRows(r.interactions);
     setUsage(u.aiActions);
+    setLoadError(null);
   }, [filter, channel]);
+  const refresh = useCallback(() => load().catch((err) => setLoadError(errorText(err, 'Could not load your inbox.'))), [load]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { refresh(); }, [refresh]);
   // Replies are posted by the worker; refresh while any is on its way.
   useEffect(() => {
     if (!rows?.some((r) => r.responses.some((x) => x.status === 'approved'))) return;
-    const t = setTimeout(load, 4000);
+    const t = setTimeout(refresh, 4000);
     return () => clearTimeout(t);
-  }, [rows, load]);
+  }, [rows, refresh]);
 
   return (
     <div className="space-y-4">
@@ -87,17 +93,18 @@ function InboxBody() {
         ))}
       </div>
 
-      {rows === null ? <p className="text-gray-500">Loading…</p>
+      {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); refresh(); }} />}
+      {rows === null ? (loadError ? null : <p className="text-gray-500">Loading…</p>)
         : rows.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">
             {filter || channel ? 'Nothing matches these filters.' : <>Nothing here yet. <Link href="/app/connections" className="text-[#C41E3A] hover:underline">Connect your Judge.me store</Link> to import reviews, or <Link href="/app/comments" className="text-[#C41E3A] hover:underline">add a comment by hand</Link>.</>}
           </div>
-        ) : rows.map((r) => <ReviewCard key={r.id} row={r} onChange={load} canDraft={!!usage && (usage.limit === -1 || usage.used < usage.limit)} />)}
+        ) : rows.map((r) => <ReviewCard key={r.id} row={r} onChange={refresh} canDraft={!!usage && (usage.limit === -1 || usage.used < usage.limit)} />)}
     </div>
   );
 }
 
-export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; onChange: () => void; canDraft: boolean }) {
+export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; onChange: () => unknown; canDraft: boolean }) {
   const open = row.responses.find((x) => ['draft', 'pending_approval', 'failed'].includes(x.status));
   const sent = row.responses.find((x) => x.status === 'published' || x.status === 'approved');
   const [text, setText] = useState(open?.body ?? '');
@@ -109,9 +116,11 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true); setError('');
-    try { await fn(); onChange(); }
-    catch (err) { setError(err instanceof ApiError && err.status === 402 ? err.message : err instanceof Error ? err.message : 'Something went wrong.'); }
+    try { await fn(); }
+    catch (err) { setError(err instanceof ApiError && err.status === 402 ? err.message : err instanceof Error ? err.message : 'Something went wrong.'); return; }
     finally { setBusy(false); }
+    // Outside the try: the page's refresh reports its own failure.
+    onChange();
   }
 
   const approve = (reply: ReplyRow) => run(async () => {
