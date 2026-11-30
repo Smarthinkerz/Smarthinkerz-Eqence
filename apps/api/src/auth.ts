@@ -9,6 +9,19 @@ import { db } from './db';
 import { env } from './env';
 import { isLegacyHash, verifyLegacyPassword } from './legacyPassword';
 import { escapeHtml, sendMail } from './mail';
+import { withinLimit } from './security';
+
+// Reset and confirmation emails per recipient address, whoever asks. Better Auth already
+// limits these requests per client address (3 a minute); this stops someone who rotates
+// addresses from flooding one inbox. Over the cap the request still succeeds (so it
+// reveals nothing about the account) but no email is sent.
+export const AUTH_MAIL_LIMIT = { bucket: 'auth_mail_hr', windowSeconds: 3600, max: 5 } as const;
+async function mayMail(to: string): Promise<boolean> {
+  const L = AUTH_MAIL_LIMIT;
+  if (await withinLimit(L.bucket, to.trim().toLowerCase(), L.windowSeconds, L.max)) return true;
+  console.warn('auth email skipped: hourly limit for this recipient reached');
+  return false;
+}
 
 function actionEmail(heading: string, intro: string, url: string, button: string) {
   const text = `${heading}\n\n${intro}\n\n${url}\n\nIf you did not ask for this, ignore this email.`;
@@ -41,6 +54,7 @@ export const auth = betterAuth({
         isLegacyHash(hash) ? verifyLegacyPassword(password, hash) : verifyPassword({ hash, password }),
     },
     sendResetPassword: async ({ user: u, url }) => {
+      if (!(await mayMail(u.email))) return;
       const m = actionEmail('Reset your Eqence password', 'Use this link to choose a new password. It expires in one hour.', url, 'Reset password');
       await sendMail({ to: u.email, subject: 'Reset your Eqence password', ...m });
     },
@@ -49,6 +63,7 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user: u, url }) => {
+      if (!(await mayMail(u.email))) return;
       const m = actionEmail('Confirm your email', 'Confirm this address to finish creating your Eqence account.', url, 'Confirm email');
       await sendMail({ to: u.email, subject: 'Confirm your Eqence email', ...m });
     },
