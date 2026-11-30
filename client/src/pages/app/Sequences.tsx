@@ -114,12 +114,12 @@ function Body() {
                   <label className="flex items-center gap-2">Wait
                     <input type="number" min={0} max={43200} className="w-24 px-2 py-1 rounded border border-gray-200" value={s.delayMinutes}
                       onChange={(e) => setStep(i, { delayMinutes: Math.max(0, Math.min(43200, Math.floor(Number(e.target.value) || 0))) })} />
-                    minutes <span className="text-gray-400">({delayLabel(s.delayMinutes)})</span>
+                    minutes <span className="text-gray-500">({delayLabel(s.delayMinutes)})</span>
                   </label>
                   {draft.steps.length > 1 && <button type="button" className="text-red-700 hover:underline" onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}>Remove</button>}
                 </div>
                 <textarea dir="auto" rows={3} required maxLength={1000} className={`${input} mt-2`} placeholder="What should this message say?" value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} />
-                <div className="text-right text-[11px] text-gray-400">{s.body.length} / 1000</div>
+                <div className="text-right text-[11px] text-gray-500">{s.body.length} / 1000</div>
               </li>
             ))}
           </ol>

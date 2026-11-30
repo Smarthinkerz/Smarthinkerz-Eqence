@@ -87,7 +87,7 @@ export default function MarkdownEditor({ id, value, onChange, dir = 'ltr', rows 
       </div>
       {preview ? (
         <div className="max-h-[36rem] overflow-y-auto p-4">
-          {value.trim() ? <Markdown source={value} dir={dir === 'rtl' ? 'rtl' : 'auto'} /> : <p className="text-sm text-gray-400">Nothing to preview yet.</p>}
+          {value.trim() ? <Markdown source={value} dir={dir === 'rtl' ? 'rtl' : 'auto'} /> : <p className="text-sm text-gray-500">Nothing to preview yet.</p>}
         </div>
       ) : (
         <textarea ref={ta} id={id} dir={dir} rows={rows} maxLength={maxLength} placeholder={placeholder} value={value}

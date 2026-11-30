@@ -65,6 +65,7 @@ function Body() {
   const canDraft = !!usage && (usage.limit === -1 || usage.used < usage.limit);
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Comments and messages</h1>
       {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); refresh(); }} />}
       {stats && (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
@@ -76,7 +77,7 @@ function Body() {
       )}
 
       <section className="bg-white rounded-xl border border-gray-200 p-5">
-        <h1 className="text-lg font-bold text-gray-900">Add a comment or message</h1>
+        <h2 className="text-lg font-bold text-gray-900">Add a comment or message</h2>
         <p className="text-sm text-gray-600 mt-1">
           Paste what a customer wrote on Instagram, Facebook, TikTok or WhatsApp. Eqence reads it, scores the buying intent and drafts a reply for you to send there.
           Direct connection to Instagram and Facebook is coming soon; until then entries are added by hand.
