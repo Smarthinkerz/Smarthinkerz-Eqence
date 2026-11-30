@@ -19,6 +19,16 @@ import { mountAdminOps } from './adminOps';
 import { mountAdminUsers } from './adminUsers';
 import { db } from './db';
 import { env } from './env';
+import { withinLimit } from './security';
+
+// Each blog AI call can write up to about 3,500 words. Admin only, but a stolen admin session
+// or a stuck button should not run up the AI bill: a burst limit per admin and a daily cap
+// for all admins together. One post (titles, outline, full post, excerpt, SEO, three
+// translations) is about eight calls.
+export const BLOG_AI_LIMITS = {
+  perAdmin: { bucket: 'blog_ai_min', windowSeconds: 60, max: 10 },
+  daily: { bucket: 'blog_ai_day', key: 'all', windowSeconds: 86400, max: 150 },
+} as const;
 
 type U = { id: string; role?: string; isSuperUser?: boolean; twoFactorEnabled?: boolean | null };
 
@@ -217,6 +227,9 @@ export function mountCms(app: Hono<any>) {
     if (!Object.hasOwn(BLOG_LENGTHS, length)) return c.json({ error: 'length must be short, medium or long' }, 400);
     const topic = String(b.topic ?? '').slice(0, 500);
     const text = String(b.text ?? '').slice(0, 30000);
+    const M = BLOG_AI_LIMITS.perAdmin, D = BLOG_AI_LIMITS.daily;
+    if (!(await withinLimit(M.bucket, userOf(c).id, M.windowSeconds, M.max))) return c.json({ error: 'Too many AI requests in a short time. Please wait a minute and try again.' }, 429);
+    if (!(await withinLimit(D.bucket, D.key, D.windowSeconds, D.max))) return c.json({ error: 'The daily limit for blog AI help has been reached. Please try again tomorrow.' }, 429);
     try {
       const out = await blogAssist(aiConfigFromEnv(), b.action as BlogAiAction, topic, text, length);
       await db.insert(auditLog).values({ actorUserId: userOf(c).id, action: 'cms.blog_ai', detail: { action: b.action, ...(b.action === 'full_post' ? { length } : {}), model: out.usage.model, tokensIn: out.usage.tokensIn, tokensOut: out.usage.tokensOut } });
