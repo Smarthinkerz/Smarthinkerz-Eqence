@@ -10,9 +10,9 @@ const plans = [
 
 test('the fact sheet carries the live prices and the honesty rules', () => {
   const p = chatSystemPrompt(plans);
-  assert.match(p, /Starter: \$29 a month or \$290 a year; 100 AI-drafted replies a month; 1 connected source\./);
-  assert.match(p, /Premium: \$199 a month or \$1,990 a year; 10,000 AI-drafted replies a month; 10 connected sources\./);
-  assert.match(p, /Enterprise: .*unlimited AI-drafted replies.*sold by contacting us/);
+  assert.match(p, /Starter: \$29 a month or \$290 a year; 100 AI drafted replies a month; 1 connected source\./);
+  assert.match(p, /Premium: \$199 a month or \$1,990 a year; 10,000 AI drafted replies a month; 10 connected sources\./);
+  assert.match(p, /Enterprise: .*unlimited AI drafted replies.*sold by contacting us/);
   assert.match(p, /Nothing is ever posted automatically/);
   assert.match(p, /There is no free trial/);
   assert.match(p, /NOT AVAILABLE TODAY[\s\S]*Google reviews, Facebook, Instagram/);

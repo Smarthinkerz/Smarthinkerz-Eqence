@@ -63,7 +63,7 @@ export const translations: Record<string, Record<string, string>> = {
     'pricing.f.included': 'Review import, sentiment analysis and alerts',
     'pricing.f.source': 'connected source',
     'pricing.f.sources': 'connected sources',
-    'pricing.f.replies': 'AI-drafted replies a month',
+    'pricing.f.replies': 'AI drafted replies a month',
     'hero.badge': 'For Shopify stores using Judge.me',
     'nav.home': 'Home',
     'nav.features': 'Features',
