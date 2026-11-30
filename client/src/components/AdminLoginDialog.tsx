@@ -30,7 +30,7 @@ export default function AdminLoginDialog({ className, label }: { className?: str
       setError(status === 401 ? 'Email or password is incorrect.'
         : status === 403 ? 'This account is disabled, or its email is not confirmed yet.'
         : status === 429 ? 'Too many attempts. Wait a minute and try again.'
-        : 'Sign-in failed. Please try again.');
+        : 'Sign in failed. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -50,7 +50,7 @@ export default function AdminLoginDialog({ className, label }: { className?: str
       setNeedCode(false);
       setError('This account does not have admin access.');
     } catch {
-      setError('Sign-in failed. Please try again.');
+      setError('Sign in failed. Please try again.');
     }
   }
 

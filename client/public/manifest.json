@@ -1,7 +1,7 @@
 {
-  "name": "Eqence - Online Reputation Management",
+  "name": "Eqence",
   "short_name": "Eqence",
-  "description": "AI-powered reputation management for Shopify merchants",
+  "description": "Review replies for Shopify stores that use Judge.me, in Arabic and English",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

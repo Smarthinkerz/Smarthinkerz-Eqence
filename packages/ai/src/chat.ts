@@ -30,7 +30,7 @@ export function cleanChatMessages(input: unknown): ChatMessage[] | null {
 export function chatSystemPrompt(plans: ChatPlan[]): string {
   const n = (v: number) => (v === -1 ? 'unlimited' : v.toLocaleString('en-US'));
   const priceList = plans.length
-    ? plans.map((p) => `- ${p.name}: $${p.monthlyUsd} a month${p.yearlyUsd ? ` or $${p.yearlyUsd.toLocaleString('en-US')} a year` : ''}; ${n(p.aiActionsPerMonth)} AI-drafted replies a month; ${n(p.channels)} connected ${p.channels === 1 ? 'source' : 'sources'}${p.contactOnly ? '; sold by contacting us, not through the online checkout' : ''}.`).join('\n')
+    ? plans.map((p) => `- ${p.name}: $${p.monthlyUsd} a month${p.yearlyUsd ? ` or $${p.yearlyUsd.toLocaleString('en-US')} a year` : ''}; ${n(p.aiActionsPerMonth)} AI drafted replies a month; ${n(p.channels)} connected ${p.channels === 1 ? 'source' : 'sources'}${p.contactOnly ? '; sold by contacting us, not through the online checkout' : ''}.`).join('\n')
     : '- Prices are being finalised; direct the visitor to the Pricing section of the page.';
   return `You are the assistant on the Eqence website (eqence.com). You answer visitors' questions about Eqence, briefly and honestly, using only the facts below.
 
