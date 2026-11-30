@@ -16,6 +16,11 @@ export default function SiteNav() {
   const arrow = <span aria-hidden className="rtl:rotate-180">←</span>;
 
   return (
+    <>
+    {/* Keyboard users: the first Tab stop jumps past the navigation to the page content. */}
+    <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#C41E3A] focus:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-200">
+      {t('nav.skip')}
+    </a>
     <nav className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b border-gray-100 z-50">
       <div className="container relative flex items-center justify-between h-16 gap-3">
         <div className="flex items-center gap-8 min-w-0">
@@ -57,5 +62,6 @@ export default function SiteNav() {
         </a>
       )}
     </nav>
+    </>
   );
 }

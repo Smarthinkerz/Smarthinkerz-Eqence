@@ -16,12 +16,14 @@ function InfoLayout({ title, children }: { title: string; children: React.ReactN
   return (
     <div className="min-h-screen bg-white">
       <SiteNav />
+      <main id="main" tabIndex={-1} className="outline-none">
       <section className="mt-16 bg-gradient-to-br from-slate-900 via-slate-800 to-[#5a0f1c] text-white">
         <div className="container py-14 text-center"><h1 className="text-3xl sm:text-4xl font-black">{title}</h1></div>
       </section>
       <section className="section-padding">
         <div className="mx-auto max-w-[720px] px-4 space-y-5 text-gray-700 leading-relaxed">{children}</div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

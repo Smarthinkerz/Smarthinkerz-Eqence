@@ -59,6 +59,7 @@ export default function Blog() {
   return (
     <div className="min-h-screen bg-white">
       <SiteNav />
+      <main id="main" tabIndex={-1} className="outline-none">
       <Banner title={t('blog.hero.title')} subtitle={t('blog.hero.subtitle')} image={t('blog.hero.image')} />
       <section className="section-padding">
         <div className="container">
@@ -94,6 +95,7 @@ export default function Blog() {
             )}
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );
@@ -125,6 +127,7 @@ export function BlogPost() {
   return (
     <div className="min-h-screen bg-white">
       <SiteNav />
+      <main id="main" tabIndex={-1} className="outline-none">
       {post === undefined ? <div className="mt-40 text-center text-gray-500">…</div>
         : post === null ? (
           <>
@@ -149,6 +152,7 @@ export function BlogPost() {
             </section>
           </>
         )}
+      </main>
       <SiteFooter />
     </div>
   );

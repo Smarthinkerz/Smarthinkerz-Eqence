@@ -26,6 +26,7 @@ export default function Legal() {
   return (
     <div className="min-h-screen bg-white">
       <SiteNav />
+      <main id="main" tabIndex={-1} className="outline-none">
       <section className="mt-16 bg-gradient-to-br from-slate-900 via-slate-800 to-[#5a0f1c] text-white">
         <div className="container py-14 text-center"><h1 className="text-3xl sm:text-4xl font-black">{title}</h1></div>
       </section>
@@ -36,6 +37,7 @@ export default function Legal() {
             : <p className="text-gray-600">{t('legal.pending')}</p>}
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );
