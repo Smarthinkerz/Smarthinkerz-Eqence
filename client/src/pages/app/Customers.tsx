@@ -46,7 +46,7 @@ function Body() {
             <option value="">All stages</option>
             {(data?.stages ?? []).map((s) => <option key={s} value={s}>{stageLabel[s] ?? s}</option>)}
           </select>
-          <input type="search" placeholder="Search name, email, phone or tag" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} sm:w-72`} />
+          <input type="search" aria-label="Search customers" placeholder="Search name, email, phone or tag" value={q} onChange={(e) => setQ(e.target.value)} className={`${input} sm:w-72`} />
         </div>
       </div>
       {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}

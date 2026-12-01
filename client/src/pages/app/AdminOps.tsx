@@ -62,7 +62,7 @@ function AuditBody() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-gray-900">Audit log {data && <span className="text-sm font-normal text-gray-500">({data.total})</span>}</h1>
         <div className="flex flex-wrap gap-2">
-          <input type="search" placeholder="Search action, account or target" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={`${input} w-full sm:w-72`} />
+          <input type="search" aria-label="Search the audit log" placeholder="Search action, account or target" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className={`${input} w-full sm:w-72`} />
           <button className="btn-primary text-sm px-4 py-2" onClick={exportCsv}>Export CSV</button>
         </div>
       </div>

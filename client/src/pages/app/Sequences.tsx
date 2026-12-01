@@ -116,9 +116,9 @@ function Body() {
                       onChange={(e) => setStep(i, { delayMinutes: Math.max(0, Math.min(43200, Math.floor(Number(e.target.value) || 0))) })} />
                     minutes <span className="text-gray-500">({delayLabel(s.delayMinutes)})</span>
                   </label>
-                  {draft.steps.length > 1 && <button type="button" className="text-red-700 hover:underline" onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}>Remove</button>}
+                  {draft.steps.length > 1 && <button type="button" aria-label={`Remove message ${i + 1}`} className="text-red-700 hover:underline" onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}>Remove</button>}
                 </div>
-                <textarea dir="auto" rows={3} required maxLength={1000} className={`${input} mt-2`} placeholder="What should this message say?" value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} />
+                <textarea aria-label={`Message ${i + 1} text`} dir="auto" rows={3} required maxLength={1000} className={`${input} mt-2`} placeholder="What should this message say?" value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} />
                 <div className="text-right text-[11px] text-gray-500">{s.body.length} / 1000</div>
               </li>
             ))}
