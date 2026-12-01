@@ -45,12 +45,26 @@ export default function SiteChat() {
   const [error, setError] = useState('');
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  // Closing unmounts the panel; without this a keyboard user's focus falls back to the
+  // top of the page. Only take focus back when it was in the panel (or already lost).
+  function close() {
+    const active = document.activeElement;
+    returnFocus.current = !active || active === document.body || !!panel.current?.contains(active);
+    setOpen(false);
+  }
 
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs, busy, open]);
-  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (open) input.current?.focus();
+    else if (returnFocus.current) { returnFocus.current = false; launcher.current?.focus(); }
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
@@ -70,7 +84,7 @@ export default function SiteChat() {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+      <button ref={launcher} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
         className="fixed bottom-5 end-5 z-40 flex items-center gap-2 rounded-full bg-[#C41E3A] px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#a81831] focus:outline-none focus-visible:ring-4 focus-visible:ring-red-200">
         <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
         {c.open}
@@ -79,14 +93,14 @@ export default function SiteChat() {
   }
 
   return (
-    <div role="dialog" aria-label={c.title} dir={rtl ? 'rtl' : 'ltr'}
+    <div ref={panel} role="dialog" aria-label={c.title} dir={rtl ? 'rtl' : 'ltr'}
       className="fixed bottom-0 end-0 z-40 flex h-[min(34rem,100dvh)] w-full flex-col overflow-hidden border border-gray-200 bg-white shadow-2xl sm:bottom-5 sm:end-5 sm:w-[23rem] sm:rounded-2xl">
       <div className="flex items-start justify-between gap-3 bg-slate-900 px-4 py-3 text-white">
         <div>
           <div className="font-semibold">{c.title}</div>
           <div className="text-xs text-slate-300">{c.sub}</div>
         </div>
-        <button type="button" onClick={() => setOpen(false)} aria-label={c.close} className="rounded p-1 text-slate-300 hover:text-white">
+        <button type="button" onClick={close} aria-label={c.close} className="rounded p-1 text-slate-300 hover:text-white">
           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </div>
