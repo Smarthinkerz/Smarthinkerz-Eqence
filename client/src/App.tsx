@@ -3,6 +3,7 @@ import { Switch, Route, Redirect } from "wouter";
 import { I18nProvider } from "./contexts/I18nContext";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
+import ErrorBoundary from "./components/ErrorBoundary";
 // The signed-in app and the admin pages load on demand, so visitors to the public
 // site do not download them.
 const page = <T extends Record<string, ComponentType<any>>>(load: () => Promise<T>, name: keyof T) =>
@@ -96,7 +97,9 @@ function Router() {
 function App() {
   return (
     <I18nProvider>
-      <Router />
+      <ErrorBoundary>
+        <Router />
+      </ErrorBoundary>
     </I18nProvider>
   );
 }
