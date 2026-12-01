@@ -5,40 +5,19 @@ const languages = [
   { code: 'en', name: 'English', flag: '🇺🇸' },
   { code: 'ja', name: '日本語', flag: '🇯🇵' },
   { code: 'ar', name: 'العربية', flag: '🇸🇦' },
-  { code: 'es', name: 'Español', flag: '🇪🇸' },
-  { code: 'fr', name: 'Français', flag: '🇫🇷' },
-  { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
-  { code: 'it', name: 'Italiano', flag: '🇮🇹' },
-  { code: 'pt', name: 'Português', flag: '🇧🇷' },
-  { code: 'ko', name: '한국어', flag: '🇰🇷' },
-  { code: 'zh', name: '中文', flag: '🇨🇳' },
-  { code: 'ru', name: 'Русский', flag: '🇷🇺' },
-  { code: 'hi', name: 'हिन्दी', flag: '🇮🇳' },
-  { code: 'tr', name: 'Türkçe', flag: '🇹🇷' },
-  { code: 'nl', name: 'Nederlands', flag: '🇳🇱' },
-  { code: 'th', name: 'ไทย', flag: '🇹🇭' },
-  { code: 'vi', name: 'Tiếng Việt', flag: '🇻🇳' },
-  { code: 'pl', name: 'Polski', flag: '🇵🇱' },
-  { code: 'sv', name: 'Svenska', flag: '🇸🇪' },
 ];
 
 export function LanguageToggle() {
   const { language, setLanguage } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const currentLang = languages.find(l => l.code === language) || languages[0];
-  const filtered = languages.filter(l =>
-    l.name.toLowerCase().includes(search.toLowerCase()) ||
-    l.code.toLowerCase().includes(search.toLowerCase())
-  );
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
-        setSearch('');
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -62,25 +41,13 @@ export function LanguageToggle() {
       {isOpen && (
         <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-xl border border-gray-100 
                         overflow-hidden z-50 animate-fade-in">
-          <div className="p-2 border-b border-gray-100">
-            <input
-              type="text"
-              placeholder="Search language..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm rounded-lg bg-gray-50 border-0 outline-none 
-                         focus:ring-2 focus:ring-[#C41E3A]/20"
-              autoFocus
-            />
-          </div>
           <div className="max-h-60 overflow-y-auto py-1">
-            {filtered.map((lang) => (
+            {languages.map((lang) => (
               <button
                 key={lang.code}
                 onClick={() => {
                   setLanguage(lang.code);
                   setIsOpen(false);
-                  setSearch('');
                 }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 
                            transition-colors duration-100 ${

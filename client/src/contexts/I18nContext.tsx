@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { API_URL } from '../lib/api';
+import { initialLanguage, isSiteLanguage, type SiteLanguage } from '../lib/language';
 
-type Language = string;
+type Language = SiteLanguage;
 
 interface I18nContextType {
   language: Language;
-  setLanguage: (lang: Language) => void;
+  setLanguage: (lang: string) => void;
   t: (key: string) => string;
-  isLoading: boolean;
   /** Re-reads the admin's content overrides (after saving in the editor). */
   reloadContent: () => void;
   /** A site-wide setting saved in the admin (English tab), the same for every language. Empty when unset. */
@@ -367,36 +367,17 @@ export const translations: Record<string, Record<string, string>> = {
   },
 };
 
-// Google Translate free endpoint for auto-translation
-async function translateText(text: string, targetLang: string): Promise<string> {
-  try {
-    const res = await fetch(
-      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`
-    );
-    const data = await res.json();
-    return data[0]?.map((item: any[]) => item[0]).join('') || text;
-  } catch {
-    return text;
-  }
-}
-
-// Detect user's country via IP
-async function detectCountry(): Promise<string> {
-  try {
-    const res = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(3000) });
-    const data = await res.json();
-    return data.country_code || 'US';
-  } catch {
-    return 'US';
-  }
-}
-
 export function I18nProvider({ children }: { children: React.ReactNode }) {
+  // Chosen in the browser, with no outside request: a language picked from the menu, else
+  // the visitor's browser languages (see lib/language.ts).
   const [language, setLanguageState] = useState<Language>(() => {
-    return localStorage.getItem('eqence_lang') || 'en';
+    try {
+      return initialLanguage(localStorage.getItem('eqence_lang'), !!localStorage.getItem('eqence_lang_manual'),
+        typeof navigator === 'undefined' ? undefined : navigator.languages);
+    } catch {
+      return 'en';
+    }
   });
-  const [autoTranslations, setAutoTranslations] = useState<Record<string, string>>({});
-  const [isLoading, setIsLoading] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, Record<string, string>>>({});
   const [contentLoaded, setContentLoaded] = useState(false);
 
@@ -415,49 +396,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
   }, [language]);
 
-  // IP-based language detection on first visit
-  useEffect(() => {
-    const hasManualChoice = localStorage.getItem('eqence_lang_manual');
-    if (hasManualChoice) return;
-
-    detectCountry().then((country) => {
-      if (country === 'JP') {
-        setLanguageState('ja');
-        localStorage.setItem('eqence_lang', 'ja');
-      } else {
-        setLanguageState('en');
-        localStorage.setItem('eqence_lang', 'en');
-      }
-    });
-  }, []);
-
-  // Auto-translate when language changes to non-supported language
-  useEffect(() => {
-    if (['en', 'ja', 'ar'].includes(language)) {
-      setAutoTranslations({});
-      return;
-    }
-
-    setIsLoading(true);
-    const enKeys = Object.entries(translations.en);
-    
-    Promise.all(
-      enKeys.map(async ([key, value]) => {
-        const translated = await translateText(value, language);
-        return [key, translated] as [string, string];
-      })
-    ).then((results) => {
-      const map: Record<string, string> = {};
-      results.forEach(([key, val]) => { map[key] = val; });
-      setAutoTranslations(map);
-      setIsLoading(false);
-    });
-  }, [language]);
-
-  const setLanguage = useCallback((lang: Language) => {
+  const setLanguage = useCallback((lang: string) => {
+    if (!isSiteLanguage(lang)) return;
     setLanguageState(lang);
-    localStorage.setItem('eqence_lang', lang);
-    localStorage.setItem('eqence_lang_manual', 'true');
+    try {
+      localStorage.setItem('eqence_lang', lang);
+      localStorage.setItem('eqence_lang_manual', 'true');
+    } catch { /* the choice lasts for this visit only */ }
   }, []);
 
   const setting = useCallback((key: string): string => (overrides.en?.[key] ?? '').trim(), [overrides]);
@@ -468,16 +413,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (translations[language]?.[key]) {
       return translations[language][key];
     }
-    // Check auto-translations
-    if (autoTranslations[key]) {
-      return autoTranslations[key];
-    }
     // Fallback to English
     return overrides.en?.[key] || translations.en[key] || key;
-  }, [language, autoTranslations, overrides]);
+  }, [language, overrides]);
 
   return (
-    <I18nContext.Provider value={{ language, setLanguage, t, isLoading, reloadContent, setting, contentLoaded }}>
+    <I18nContext.Provider value={{ language, setLanguage, t, reloadContent, setting, contentLoaded }}>
       {children}
     </I18nContext.Provider>
   );
