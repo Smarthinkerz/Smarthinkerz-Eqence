@@ -13,11 +13,13 @@ interface Props {
   rows?: number;
   maxLength?: number;
   placeholder?: string;
+  /** Accessible name when no <label htmlFor={id}> names the field. */
+  ariaLabel?: string;
 }
 
 const LINE_PREFIX = /^(#{1,3}\s+|\s*(?:[-*+•]|\d+[.)])\s+)/;
 
-export default function MarkdownEditor({ id, value, onChange, dir = 'ltr', rows = 16, maxLength, placeholder }: Props) {
+export default function MarkdownEditor({ id, value, onChange, dir = 'ltr', rows = 16, maxLength, placeholder, ariaLabel }: Props) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
 
@@ -90,7 +92,7 @@ export default function MarkdownEditor({ id, value, onChange, dir = 'ltr', rows 
           {value.trim() ? <Markdown source={value} dir={dir === 'rtl' ? 'rtl' : 'auto'} /> : <p className="text-sm text-gray-500">Nothing to preview yet.</p>}
         </div>
       ) : (
-        <textarea ref={ta} id={id} dir={dir} rows={rows} maxLength={maxLength} placeholder={placeholder} value={value}
+        <textarea ref={ta} id={id} aria-label={ariaLabel} dir={dir} rows={rows} maxLength={maxLength} placeholder={placeholder} value={value}
           onChange={(e) => onChange(e.target.value)} onPaste={onPaste}
           className="block w-full resize-y rounded-b-lg px-3 py-2 font-mono text-sm outline-none placeholder:text-gray-400" />
       )}

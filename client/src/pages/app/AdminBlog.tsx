@@ -183,9 +183,9 @@ function EditBody() {
         <div className="space-y-5">
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">English</h2>
-            <input className={input} placeholder="Title" value={post.titleEn ?? ''} onChange={(e) => set('titleEn', e.target.value)} maxLength={300} />
-            <textarea className={input} rows={2} placeholder="Excerpt (shown on the blog card)" value={post.excerptEn ?? ''} onChange={(e) => set('excerptEn', e.target.value)} maxLength={600} />
-            <MarkdownEditor rows={16} placeholder="Write or paste the post. Links: [text](https://…), images: ![alt](https://…)" value={post.bodyEn ?? ''} onChange={(v) => set('bodyEn', v)} />
+            <input aria-label="English title" className={input} placeholder="Title" value={post.titleEn ?? ''} onChange={(e) => set('titleEn', e.target.value)} maxLength={300} />
+            <textarea aria-label="English excerpt" className={input} rows={2} placeholder="Excerpt (shown on the blog card)" value={post.excerptEn ?? ''} onChange={(e) => set('excerptEn', e.target.value)} maxLength={600} />
+            <MarkdownEditor ariaLabel="English post text" rows={16} placeholder="Write or paste the post. Links: [text](https://…), images: ![alt](https://…)" value={post.bodyEn ?? ''} onChange={(v) => set('bodyEn', v)} />
           </section>
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <div className="flex items-center justify-between">
@@ -197,9 +197,9 @@ function EditBody() {
                 {(post.bodyEn ?? '').trim().split(/\s+/).length > 1000 ? 'Translating a long post. This can take two to three minutes; keep this page open.' : 'Translating. This can take up to a minute.'}
               </p>
             )}
-            <input dir="rtl" className={input} placeholder="العنوان" value={post.titleAr ?? ''} onChange={(e) => set('titleAr', e.target.value)} maxLength={300} />
-            <textarea dir="rtl" className={input} rows={2} placeholder="المقتطف" value={post.excerptAr ?? ''} onChange={(e) => set('excerptAr', e.target.value)} maxLength={600} />
-            <MarkdownEditor dir="rtl" rows={12} placeholder="نص المقالة" value={post.bodyAr ?? ''} onChange={(v) => set('bodyAr', v)} />
+            <input aria-label="Arabic title" dir="rtl" className={input} placeholder="العنوان" value={post.titleAr ?? ''} onChange={(e) => set('titleAr', e.target.value)} maxLength={300} />
+            <textarea aria-label="Arabic excerpt" dir="rtl" className={input} rows={2} placeholder="المقتطف" value={post.excerptAr ?? ''} onChange={(e) => set('excerptAr', e.target.value)} maxLength={600} />
+            <MarkdownEditor ariaLabel="Arabic post text" dir="rtl" rows={12} placeholder="نص المقالة" value={post.bodyAr ?? ''} onChange={(v) => set('bodyAr', v)} />
           </section>
         </div>
 
@@ -215,13 +215,13 @@ function EditBody() {
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">Details</h2>
             {!isNew && <label className="block text-xs text-gray-500">Address: /blog/<input className={`${input} mt-1`} value={post.slug ?? ''} onChange={(e) => set('slug', e.target.value)} maxLength={120} /></label>}
-            <input className={input} placeholder="Author name (optional)" value={post.authorName ?? ''} onChange={(e) => set('authorName', e.target.value)} maxLength={100} />
-            <input className={input} placeholder="SEO title (under 60 characters)" value={post.metaTitle ?? ''} onChange={(e) => set('metaTitle', e.target.value)} maxLength={70} />
-            <textarea className={input} rows={2} placeholder="SEO description (under 155 characters)" value={post.metaDescription ?? ''} onChange={(e) => set('metaDescription', e.target.value)} maxLength={170} />
+            <input aria-label="Author name" className={input} placeholder="Author name (optional)" value={post.authorName ?? ''} onChange={(e) => set('authorName', e.target.value)} maxLength={100} />
+            <input aria-label="SEO title" className={input} placeholder="SEO title (under 60 characters)" value={post.metaTitle ?? ''} onChange={(e) => set('metaTitle', e.target.value)} maxLength={70} />
+            <textarea aria-label="SEO description" className={input} rows={2} placeholder="SEO description (under 155 characters)" value={post.metaDescription ?? ''} onChange={(e) => set('metaDescription', e.target.value)} maxLength={170} />
           </section>
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">AI writing assistant</h2>
-            <input className={input} placeholder="Topic (defaults to the English title)" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={500} />
+            <input aria-label="Topic for the AI draft" className={input} placeholder="Topic (defaults to the English title)" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={500} />
             <div className="flex flex-wrap gap-2">
               <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('titles'); if (t) setAiOut(t); }}>Title ideas</button>
               <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('outline'); if (t) setAiOut(t); }}>Outline</button>
@@ -245,7 +245,7 @@ function EditBody() {
             {aiOut && <p className="text-xs text-gray-500">{aiOut.trim().split(/\s+/).filter(Boolean).length.toLocaleString()} words</p>}
             {aiOut && (
               <div className="space-y-2">
-                <textarea className={`${input} font-mono`} rows={10} value={aiOut} onChange={(e) => setAiOut(e.target.value)} />
+                <textarea aria-label="AI draft" className={`${input} font-mono`} rows={10} value={aiOut} onChange={(e) => setAiOut(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
                   <button className={btn} onClick={() => setPost({ ...post, bodyEn: aiOut })}>Use as English body</button>
                   <button className={btn} onClick={() => setPost({ ...post, titleEn: aiOut.split('\n')[0].replace(/^\s*(\d+[.)]|#+|[-*])\s*/, '').replace(/\*\*/g, '').trim() })}>Use first line as title</button>
