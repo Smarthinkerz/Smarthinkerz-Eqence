@@ -3,7 +3,7 @@ import {
   enqueue, type HubPayload, judgeme, loadConnection, NotAllowed, QuotaExceeded, quotaFor, selfServePlans,
   rejectResponse, vaultFromEnv, verifyHubSignature, webhookUrlFor,
 } from '@eqence/core';
-import { reviewIdFromWebhook, verifyJudgeMeWebhook, JudgeMeError } from '@eqence/connectors';
+import { connectErrorMessage, reviewIdFromWebhook, verifyJudgeMeWebhook, JudgeMeError } from '@eqence/connectors';
 import { auditLog, brandVoices, connections, interactions, responses, tenants } from '@eqence/db';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
@@ -70,7 +70,7 @@ export function mountRoutes(app: Hono<any>) {
     try {
       account = await judgeme.connect({ shopDomain: String(body.shopDomain ?? ''), apiToken: String(body.apiToken ?? '') });
     } catch (err) {
-      if (err instanceof JudgeMeError || err instanceof Error) return c.json({ error: 'Could not connect to Judge.me', detail: err.message }, 400);
+      if (err instanceof Error) return c.json({ error: connectErrorMessage(err), detail: err.message }, 400);
       throw err;
     }
     const credentialsRef = await vaultFromEnv().put({ shopDomain: account.externalAccount, apiToken: String(body.apiToken).trim() });

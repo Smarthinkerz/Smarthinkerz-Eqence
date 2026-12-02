@@ -128,6 +128,7 @@ after(async () => {
 test('connect: a wrong Judge.me token is refused; the right one connects and registers both webhooks', async () => {
   const bad = await req('POST', '/api/v1/connections/judgeme', { shopDomain: SHOP, apiToken: 'wrong' });
   assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).error, 'Judge.me did not accept this shop domain and API token. Check both and try again.');
   const r = await req('POST', '/api/v1/connections/judgeme', { shopDomain: `https://${SHOP}/admin`, apiToken: TOKEN });
   assert.equal(r.status, 201, await r.clone().text());
   connId = ((await r.json()) as { connection: { id: string } }).connection.id;
