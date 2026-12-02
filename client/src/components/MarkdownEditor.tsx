@@ -75,7 +75,7 @@ export default function MarkdownEditor({ id, value, onChange, dir = 'ltr', rows 
 
   const tool = 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40';
   return (
-    <div className="rounded-lg border border-gray-200 focus-within:border-[#C41E3A]">
+    <div className="rounded-lg border border-gray-200 focus-within:border-[#C41E3A] focus-within:ring-2 focus-within:ring-[#C41E3A]/20">
       <div className="flex flex-wrap items-center gap-1 border-b border-gray-100 px-2 py-1.5">
         <button type="button" className={tool} disabled={preview} onClick={() => prefixLines('h2')} title="Title (## )">Title</button>
         <button type="button" className={tool} disabled={preview} onClick={() => prefixLines('h3')} title="Subtitle (### )">Subtitle</button>

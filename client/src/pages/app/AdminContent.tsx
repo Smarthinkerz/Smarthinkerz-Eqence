@@ -110,7 +110,7 @@ function Body() {
                     <div>
                       <select id={id} value={v.toLowerCase() === 'off' ? 'off' : 'on'} disabled={lang !== 'en'}
                         onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value === 'off' ? 'off' : '' }))}
-                        className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#C41E3A] outline-none disabled:opacity-50">
+                        className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none disabled:opacity-50">
                         <option value="on">Background videos: shown</option>
                         <option value="off">Background videos: hidden (plain background)</option>
                       </select>
@@ -124,7 +124,7 @@ function Body() {
                     <Field id={id} dir={rtl ? 'rtl' : 'ltr'} value={v} placeholder={def} maxLength={5000}
                       {...(long ? { rows: 2 } : {})}
                       onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft({ ...draft, [id]: e.target.value })}
-                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] outline-none placeholder:text-gray-400" />
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none placeholder:text-gray-400" />
                   )}
                   {k.endsWith('.image') && (
                     <div className="mt-2 flex flex-wrap items-center gap-3">

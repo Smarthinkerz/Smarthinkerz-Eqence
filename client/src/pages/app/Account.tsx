@@ -7,7 +7,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
-const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none text-sm';
+const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 const card = 'bg-white rounded-xl border border-gray-200 p-5';
 const btn = 'px-3 py-1.5 rounded-md border border-gray-200 text-sm hover:border-gray-300 disabled:opacity-50';
 

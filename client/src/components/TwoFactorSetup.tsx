@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
-const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none';
+const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
 export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');

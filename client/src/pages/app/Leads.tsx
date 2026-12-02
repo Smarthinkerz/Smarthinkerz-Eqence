@@ -33,7 +33,7 @@ export function StageSelect({ id, stage, stages, onSaved }: { id: string; stage:
   const [busy, setBusy] = useState(false);
   return (
     <select aria-label="Stage" disabled={busy} value={stage}
-      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:border-[#C41E3A] outline-none"
+      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none"
       onChange={async (e) => {
         setBusy(true);
         try { await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: { stage: e.target.value } }); onSaved(); }
