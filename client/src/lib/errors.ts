@@ -25,3 +25,13 @@ export function errorText(err: unknown, fallback: string): string {
 export function isNotFound(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
+
+/**
+ * Error text for the public site's widgets, which speak the visitor's language. The API writes
+ * its messages in English, so they are shown only on the English site. Elsewhere a rate limit
+ * (429) gets the widget's own "slow down" text and everything else its own failure text.
+ */
+export function localizedErrorText(err: unknown, language: string, copy: { fail: string; limit: string }): string {
+  if (language === 'en') return errorText(err, copy.fail);
+  return err instanceof ApiError && err.status === 429 ? copy.limit : copy.fail;
+}
