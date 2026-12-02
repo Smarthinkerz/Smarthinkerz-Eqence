@@ -132,7 +132,7 @@ export default function SiteChat() {
         <div className="flex gap-2">
           <label htmlFor="site-chat-input" className="sr-only">{c.placeholder}</label>
           <input id="site-chat-input" ref={input} dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder={c.placeholder}
-            className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#C41E3A]" />
+            className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20" />
           <button className="rounded-lg bg-[#C41E3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !text.trim()}>{c.send}</button>
         </div>
         <p className="mt-2 text-[11px] leading-snug text-gray-500">{c.note}</p>

@@ -68,7 +68,7 @@ export function AdminBlogEdit() {
 }
 
 const empty: Partial<AdminPost> = { titleEn: '', titleAr: '', excerptEn: '', excerptAr: '', bodyEn: '', bodyAr: '', coverUrl: '', metaTitle: '', metaDescription: '', authorName: '', status: 'draft' };
-const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] outline-none';
+const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
 function EditBody() {
   const [, params] = useRoute('/app/admin/blog/:id');

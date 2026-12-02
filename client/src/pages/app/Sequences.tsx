@@ -14,7 +14,7 @@ interface Sequence { id: string; name: string; triggerIntent: number; triggerKey
 interface Listing { sequences: Sequence[]; allowed: boolean; minPlan: string | null; maxSteps: number; maxSequences: number; sending: boolean }
 type Draft = Omit<Sequence, 'id' | 'updatedAt'> & { id?: string };
 
-const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] outline-none text-sm';
+const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 const btn = 'px-3 py-1.5 rounded-md border border-gray-200 text-sm hover:border-gray-300 disabled:opacity-50';
 const blank = (): Draft => ({ name: '', triggerIntent: 70, triggerKeywords: '', steps: [{ delayMinutes: 0, body: '' }], isActive: true });
 

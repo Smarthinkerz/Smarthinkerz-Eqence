@@ -62,7 +62,7 @@ export default function DemoChat() {
         <form onSubmit={(e) => { e.preventDefault(); ask(message); }} className="rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:p-5">
           <label htmlFor="demo-text" className="sr-only">{c.title}</label>
           <textarea id="demo-text" dir="auto" rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={c.placeholder}
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none focus:border-[#C41E3A]" />
+            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20" />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {c.samples.map((s) => (

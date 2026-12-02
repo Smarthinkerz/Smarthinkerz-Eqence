@@ -161,7 +161,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
         <div className="mt-4 space-y-2">
           <label className="text-xs font-medium text-gray-600" htmlFor={`reply-${row.id}`}>Your reply ({open.generatedBy === 'ai' ? 'AI draft' : 'edited'}; {row.manual ? `Eqence cannot post to ${sourceLabel[row.source] ?? 'this channel'} yet, so the reply is copied for you to paste there` : 'nothing is posted until you approve'})</label>
           <textarea id={`reply-${row.id}`} dir={rtl ? 'rtl' : 'auto'} rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-[#C41E3A] outline-none" />
+            className="w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
           <div className="flex flex-wrap gap-2">
             <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy || !text.trim()} onClick={() => approve(open)}>{row.manual ? 'Copy and mark as replied' : 'Approve and post'}</button>
             <button className="px-4 py-2 text-sm rounded-lg border border-gray-200 disabled:opacity-60" disabled={busy}
