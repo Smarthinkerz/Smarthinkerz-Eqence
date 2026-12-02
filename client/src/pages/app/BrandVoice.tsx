@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { errorText } from '../../lib/errors';
 import { voiceForm, voicePayload, type Voice } from '../../lib/brandVoice';
 import AppShell from './AppShell';
 
@@ -28,7 +29,7 @@ function Body() {
       const f = voiceForm(v);
       setTone(f.tone); setBanned(f.banned); setSignature(f.signature); setDialect(f.dialect); setVersion(v?.version ?? null);
       setLoaded(true);
-    }).catch((err) => setLoadError(err instanceof Error ? err.message : 'Could not load your brand voice.'));
+    }).catch((err) => setLoadError(errorText(err, 'Could not load your brand voice.')));
   };
   useEffect(load, []);
 
@@ -42,7 +43,7 @@ function Body() {
       setVersion(brandVoice.version); setNote({ ok: true, text: 'Saved' });
       setTimeout(() => setNote((n) => (n?.ok ? null : n)), 2500);
     } catch (err) {
-      setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save. Please try again.' });
+      setNote({ ok: false, text: errorText(err, 'Could not save. Please try again.') });
     } finally { setBusy(false); }
   }
 

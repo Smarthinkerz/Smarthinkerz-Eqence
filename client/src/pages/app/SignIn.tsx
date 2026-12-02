@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import TwoFactorCode from '../../components/TwoFactorCode';
 import { ApiError, auth } from '../../lib/api';
+import { errorText } from '../../lib/errors';
 
 const inputClass = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
@@ -37,7 +38,7 @@ export default function SignIn() {
       const status = err instanceof ApiError ? err.status : 0;
       setError(status === 403 ? 'Please confirm your email first. We sent you a link when you signed up.'
         : status === 401 ? 'Email or password is incorrect.'
-        : err instanceof Error ? err.message : 'Something went wrong.');
+        : errorText(err, 'Something went wrong.'));
     } finally {
       setBusy(false);
     }

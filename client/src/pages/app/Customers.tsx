@@ -113,7 +113,7 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
       await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: form });
       setNote({ ok: true, text: 'Saved.' });
       saved = true;
-    } catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not save.' }); } finally { setBusy(false); }
+    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); } finally { setBusy(false); }
     // Reload only after a save (a failed save keeps what the merchant typed), and outside the
     // try so a failed reload is not reported as a failed save.
     if (saved) await load();

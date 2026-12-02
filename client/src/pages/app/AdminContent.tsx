@@ -58,7 +58,7 @@ function Body() {
       reloadContent();
       setMsg({ ok: true, text: `Saved ${changed.length} change${changed.length === 1 ? '' : 's'}. The live site shows them within a minute.` });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' });
+      setMsg({ ok: false, text: errorText(e, 'Save failed') });
     } finally { setBusy(false); }
   }
 

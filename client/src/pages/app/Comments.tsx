@@ -56,7 +56,7 @@ function Body() {
       await api('/api/v1/comments', { method: 'POST', body: form });
       setForm({ ...form, authorName: '', body: '' });
       setNote({ ok: true, text: 'Added. Eqence is reading it now.' });
-    } catch (err) { setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not add it.' }); } finally { setBusy(false); }
+    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not add it.') }); } finally { setBusy(false); }
     // Reloading is separate: a failed reload must not report the comment as not added.
     await refresh();
   }

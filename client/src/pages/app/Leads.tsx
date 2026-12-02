@@ -2,7 +2,7 @@
 // the AI's reading of their strongest message (0 to 100); the stage is set by the merchant.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api, API_URL } from '../../lib/api';
+import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
@@ -67,13 +67,13 @@ function Body() {
     setError('');
     try {
       const res = await fetch(`${API_URL}/api/v1/leads/export`, { credentials: 'include' });
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url; a.download = `eqence-leads-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Export failed'); }
+    } catch (e) { setError(errorText(e, 'Export failed')); }
   }
 
   if (!data) return loadError ? <LoadError message={loadError} onRetry={retry} /> : <p className="text-gray-500">Loading…</p>;
