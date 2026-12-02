@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../contexts/I18nContext';
 import { api } from '../lib/api';
+import { localizedErrorText } from '../lib/errors';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
@@ -14,6 +15,7 @@ const copy = {
     placeholder: 'Type your question…', send: 'Send', close: 'Close', thinking: 'Writing…',
     asks: ['What does Eqence do?', 'How do I connect my store?', 'How much does it cost?', 'Does it post replies automatically?'],
     fail: 'I could not answer just now. Please try again, or email reply@smarthinkerz.com.',
+    limit: 'You have asked a lot in a short time. Please try again later, or email reply@smarthinkerz.com.',
     note: 'AI assistant. It cannot see your account. For account help, email reply@smarthinkerz.com.',
   },
   ar: {
@@ -22,6 +24,7 @@ const copy = {
     placeholder: 'اكتب سؤالك…', send: 'إرسال', close: 'إغلاق', thinking: 'جارٍ الكتابة…',
     asks: ['ماذا يفعل Eqence؟', 'كيف أربط متجري؟', 'كم التكلفة؟', 'هل ينشر الردود تلقائياً؟'],
     fail: 'تعذّر الرد الآن. حاول مرة أخرى أو راسلنا على reply@smarthinkerz.com.',
+    limit: 'وصلت إلى حد الأسئلة المسموح به لفترة قصيرة. حاول لاحقاً أو راسلنا على reply@smarthinkerz.com.',
     note: 'مساعد يعمل بالذكاء الاصطناعي ولا يستطيع رؤية حسابك. لمساعدة تخص حسابك راسل reply@smarthinkerz.com.',
   },
   ja: {
@@ -30,6 +33,7 @@ const copy = {
     placeholder: '質問を入力…', send: '送信', close: '閉じる', thinking: '入力中…',
     asks: ['Eqence は何をしますか？', 'ストアの接続方法は？', '料金はいくらですか？', '返信は自動で投稿されますか？'],
     fail: 'ただいま応答できません。もう一度お試しいただくか、reply@smarthinkerz.com までご連絡ください。',
+    limit: '短時間にたくさんのご質問をいただきました。しばらくしてからお試しいただくか、reply@smarthinkerz.com までご連絡ください。',
     note: 'AI アシスタントです。アカウント情報は参照できません。アカウントのご相談は reply@smarthinkerz.com へ。',
   },
 } as const;
@@ -78,7 +82,7 @@ export default function SiteChat() {
       const r = await api<{ reply: string }>('/api/chat', { method: 'POST', body: { messages: next.slice(-10) } });
       setMsgs([...next, { role: 'assistant', content: r.reply }]);
     } catch (e) {
-      setError(e instanceof Error && e.message && !/^Request failed/.test(e.message) ? e.message : c.fail);
+      setError(localizedErrorText(e, language, c));
     } finally { setBusy(false); }
   }
 

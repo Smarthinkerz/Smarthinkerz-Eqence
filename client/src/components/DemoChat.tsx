@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useI18n } from '../contexts/I18nContext';
 import { api } from '../lib/api';
+import { localizedErrorText } from '../lib/errors';
 
 interface Result { reply: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed'; score: number }
 
@@ -14,21 +15,21 @@ const copy = {
     placeholder: 'Example: The perfume smells amazing but delivery took two weeks.', button: 'Draft a reply', busy: 'Reading…',
     samples: ['Love it! Best abaya I have bought online.', 'Arrived late and the box was damaged.', 'وصل الطلب بسرعة والجودة ممتازة'],
     sentiment: 'Sentiment', intent: 'Buying intent', reply: 'Drafted reply', note: 'In your store, nothing is posted until you approve it.',
-    cta: 'Use it on my reviews', positive: 'Positive', neutral: 'Neutral', negative: 'Negative', mixed: 'Mixed', fail: 'The demo could not answer just now.',
+    cta: 'Use it on my reviews', positive: 'Positive', neutral: 'Neutral', negative: 'Negative', mixed: 'Mixed', fail: 'The demo could not answer just now.', limit: 'You have tried the demo a lot in a short time. Please try again later, or create an account to use it on your own reviews.',
   },
   ar: {
     title: 'جرّبه الآن', subtitle: 'اكتب تقييماً قد يتركه عميل. يقرأه Eqence ويصوغ الرد مباشرة.',
     placeholder: 'مثال: العطر رائع لكن التوصيل تأخر أسبوعين.', button: 'صياغة رد', busy: 'جارٍ القراءة…',
     samples: ['وصل الطلب بسرعة والجودة ممتازة', 'تأخر الطلب والعلبة وصلت تالفة', 'Great quality, will order again!'],
     sentiment: 'الانطباع', intent: 'نية الشراء', reply: 'الرد المقترح', note: 'في متجرك لا يُنشر أي رد قبل موافقتك.',
-    cta: 'استخدمه على تقييماتي', positive: 'إيجابي', neutral: 'محايد', negative: 'سلبي', mixed: 'متباين', fail: 'تعذّر الرد الآن.',
+    cta: 'استخدمه على تقييماتي', positive: 'إيجابي', neutral: 'محايد', negative: 'سلبي', mixed: 'متباين', fail: 'تعذّر الرد الآن.', limit: 'جرّبت العرض مرات كثيرة في وقت قصير. حاول لاحقاً، أو أنشئ حساباً لتستخدمه على تقييماتك.',
   },
   ja: {
     title: '今すぐ試す', subtitle: 'お客様が書きそうなレビューを入力してください。Eqence が読み取り、返信を作成します。',
     placeholder: '例：香りは最高ですが、配送に2週間かかりました。', button: '返信を作成', busy: '読み取り中…',
     samples: ['品質が良く、また注文します。', '到着が遅れ、箱が破損していました。', 'Love it! Fast delivery.'],
     sentiment: '感情', intent: '購入意欲', reply: '返信案', note: '実際のストアでは、承認するまで投稿されません。',
-    cta: '自分のレビューで使う', positive: 'ポジティブ', neutral: '中立', negative: 'ネガティブ', mixed: '混在', fail: 'ただいま応答できません。',
+    cta: '自分のレビューで使う', positive: 'ポジティブ', neutral: '中立', negative: 'ネガティブ', mixed: '混在', fail: 'ただいま応答できません。', limit: '短時間に何度もお試しいただきました。しばらくしてからお試しいただくか、アカウントを作成してご自身のレビューでお使いください。',
   },
 } as const;
 
@@ -47,7 +48,7 @@ export default function DemoChat() {
     if (!m || busy) return;
     setBusy(true); setError(''); setResult(null);
     try { setResult(await api<Result>('/api/demo-chat', { method: 'POST', body: { message: m } })); }
-    catch (e) { setError(e instanceof Error && e.message ? e.message : c.fail); }
+    catch (e) { setError(localizedErrorText(e, language, c)); }
     finally { setBusy(false); }
   }
 

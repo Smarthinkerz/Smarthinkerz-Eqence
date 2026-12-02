@@ -21,3 +21,16 @@ test('app pages never show err.message directly', () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+// The public chat widgets speak the visitor's language; they go through localizedErrorText.
+test('public chat widgets never show err.message directly', () => {
+  const offenders: string[] = [];
+  for (const f of ['SiteChat.tsx', 'DemoChat.tsx']) {
+    const src = readFileSync(join(import.meta.dirname, '..', 'client', 'src', 'components', f), 'utf8');
+    src.split('\n').forEach((line, i) => {
+      if (/\b(e|err|error)\.message\b/.test(line)) offenders.push(`${f}:${i + 1}`);
+    });
+    assert.match(src, /localizedErrorText\(/, `${f} should use localizedErrorText`);
+  }
+  assert.deepEqual(offenders, []);
+});
