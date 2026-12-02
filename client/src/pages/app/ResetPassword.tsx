@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { auth } from '../../lib/api';
+import { errorText } from '../../lib/errors';
 
 export default function ResetPassword() {
   const token = new URLSearchParams(useSearch()).get('token') ?? '';
@@ -15,7 +16,7 @@ export default function ResetPassword() {
       await auth.resetPassword(token, password);
       setState('done');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The link is invalid or has expired.');
+      setError(errorText(err, 'The link is invalid or has expired.'));
       setState('error');
     }
   }

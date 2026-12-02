@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
 import MarkdownEditor from '../../components/MarkdownEditor';
-import { api, API_URL } from '../../lib/api';
+import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
@@ -114,7 +114,7 @@ function EditBody() {
       setPost(r.post);
       setMsg({ ok: true, text: r.post.status === 'published' ? 'Saved and published.' : 'Saved as draft.' });
       if (isNew) navigate(`/app/admin/blog/${r.post.id}`, { replace: true });
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Save failed' }); }
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Save failed') }); }
     finally { setBusy(''); }
   }
 
@@ -124,9 +124,9 @@ function EditBody() {
       const fd = new FormData(); fd.append('file', file);
       const res = await fetch(`${API_URL}/api/v1/admin/media`, { method: 'POST', credentials: 'include', body: fd });
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error || `Upload failed (${res.status})`);
+      if (!res.ok) throw new ApiError(j.error || `Upload failed (${res.status})`, res.status);
       setPost({ ...post!, coverUrl: j.url });
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Upload failed' }); }
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Upload failed') }); }
     finally { setBusy(''); }
   }
 
@@ -135,7 +135,7 @@ function EditBody() {
     try {
       const r = await api<{ text: string }>('/api/v1/admin/blog-ai', { method: 'POST', body: { action, topic: topic || post!.titleEn, text, length } });
       return r.text;
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'AI request failed' }); return null; }
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'AI request failed') }); return null; }
     finally { setBusy(''); }
   }
 
@@ -148,7 +148,7 @@ function EditBody() {
       const [ta, xa, ba] = await Promise.all([run(t), run(x), run(b)]);
       setPost({ ...post!, titleAr: ta, excerptAr: xa, bodyAr: ba });
       setMsg({ ok: true, text: 'Arabic fields filled from the English. Review them, then save.' });
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Translation failed' }); }
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Translation failed') }); }
     finally { setBusy(''); }
   }
 

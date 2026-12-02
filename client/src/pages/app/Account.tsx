@@ -2,7 +2,7 @@
 // account, and (super user only) view the product as a plan.
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { api, API_URL, type Me } from '../../lib/api';
+import { api, API_URL, type Me, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
@@ -47,7 +47,7 @@ function Body({ me }: { me: Me }) {
       const r = await api<{ revoked: number }>('/api/v1/me/sessions/revoke', { method: 'POST', body: { scope } });
       if (scope === 'all') { navigate('/app/sign-in'); return; }
       setSessNote({ ok: true, text: r.revoked ? `Signed out ${r.revoked} other device${r.revoked === 1 ? '' : 's'}.` : 'No other devices were signed in.' });
-    } catch (e) { setSessNote({ ok: false, text: e instanceof Error ? e.message : 'Could not sign out.' }); return; }
+    } catch (e) { setSessNote({ ok: false, text: errorText(e, 'Could not sign out.') }); return; }
     // Outside the try: a failed reload must not read as a failed sign out.
     await loadSessions();
   }
@@ -123,7 +123,7 @@ function ViewAs() {
                 const r = await api<{ current: string }>('/api/v1/me/view-as', { method: 'PUT', body: { plan: o } });
                 setState({ ...state, current: r.current });
                 setNote({ ok: true, text: `Now viewing the product as: ${label(r.current)}.` });
-              } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : 'Could not switch.' }); }
+              } catch (e) { setNote({ ok: false, text: errorText(e, 'Could not switch.') }); }
             }}>{label(o)}</button>
         ))}
       </div>
@@ -145,7 +145,7 @@ function ChangePassword() {
       setCurrent(''); setNext('');
       setNote({ ok: true, text: 'Password changed. Other devices were signed out.' });
     } catch (err) {
-      setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not change the password.' });
+      setNote({ ok: false, text: errorText(err, 'Could not change the password.') });
     } finally { setBusy(false); }
   }
   return (
@@ -174,14 +174,14 @@ function ExportData() {
     setBusy(true); setNote(null);
     try {
       const res = await fetch(`${API_URL}/api/v1/me/export`, { credentials: 'include' });
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url; a.download = `eqence-export-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
       setNote({ ok: true, text: 'Your export was downloaded.' });
-    } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : 'Export failed.' }); } finally { setBusy(false); }
+    } catch (e) { setNote({ ok: false, text: errorText(e, 'Export failed.') }); } finally { setBusy(false); }
   }
   return (
     <section className={card}>
@@ -206,7 +206,7 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
       await api('/api/v1/me/delete', { method: 'POST', body: { password, confirm: confirmText } });
       onDone();
     } catch (err) {
-      setNote({ ok: false, text: err instanceof Error ? err.message : 'Could not delete the account.' });
+      setNote({ ok: false, text: errorText(err, 'Could not delete the account.') });
       setBusy(false);
     }
   }

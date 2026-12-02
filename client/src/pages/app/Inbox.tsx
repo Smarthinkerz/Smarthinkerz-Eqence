@@ -3,7 +3,7 @@
 // be posted by Eqence, so approving one copies the reply for the merchant to paste.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api, ApiError, type InteractionRow, type ReplyRow } from '../../lib/api';
+import { api, type InteractionRow, type ReplyRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { failedReplyNotice } from '../../lib/replyStatus';
 import LoadError from '../../components/LoadError';
@@ -118,7 +118,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
   async function run(fn: () => Promise<unknown>) {
     setBusy(true); setError('');
     try { await fn(); }
-    catch (err) { setError(err instanceof ApiError && err.status === 402 ? err.message : err instanceof Error ? err.message : 'Something went wrong.'); return; }
+    catch (err) { setError(errorText(err, 'Something went wrong.')); return; }
     finally { setBusy(false); }
     // Outside the try: the page's refresh reports its own failure.
     onChange();

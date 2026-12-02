@@ -1,14 +1,33 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApiError } from './api';
+import { ApiError, UNREACHABLE_MESSAGE } from './api';
 import { errorText, isNotFound } from './errors';
 
 test('an API error shows its own message', () => {
-  assert.equal(errorText(new ApiError('Store not found', 404), 'Could not load.'), 'Store not found');
+  assert.equal(errorText(new ApiError('Store not found.', 404), 'Could not load.'), 'Store not found.');
+  assert.equal(errorText(new ApiError(UNREACHABLE_MESSAGE, 0), 'Could not load.'), UNREACHABLE_MESSAGE);
+});
+
+test('lowercase API messages are shown as sentences', () => {
+  assert.equal(errorText(new ApiError('password is incorrect', 400), 'x'), 'Password is incorrect.');
+  assert.equal(errorText(new ApiError('monthly AI action limit reached (500)', 402), 'x'), 'Monthly AI action limit reached (500).');
+  assert.equal(errorText(new ApiError('Too many attempts. Please wait.', 429), 'x'), 'Too many attempts. Please wait.');
+});
+
+test('generic server texts give the screen fallback', () => {
+  assert.equal(errorText(new ApiError('internal error', 500), 'Could not save.'), 'Could not save.');
+  assert.equal(errorText(new ApiError('not found', 404), 'Could not load this post.'), 'Could not load this post.');
+  assert.equal(errorText(new ApiError('Request failed (418)', 418), 'Could not save.'), 'Could not save.');
+});
+
+test('code and browser errors never reach the screen', () => {
+  assert.equal(errorText(new TypeError("Cannot read properties of undefined (reading 'id')"), 'Could not load.'), 'Could not load.');
+  assert.equal(errorText(new TypeError('Failed to fetch'), 'Could not load.'), 'Could not load.');
+  assert.equal(errorText(new Error('boom'), 'Could not load.'), 'Could not load.');
 });
 
 test('anything without a message falls back', () => {
-  assert.equal(errorText(new Error(''), 'Could not load.'), 'Could not load.');
+  assert.equal(errorText(new ApiError('', 400), 'Could not load.'), 'Could not load.');
   assert.equal(errorText('boom', 'Could not load.'), 'Could not load.');
   assert.equal(errorText(undefined, 'Could not load.'), 'Could not load.');
 });

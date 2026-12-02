@@ -2,7 +2,7 @@
 // Audit log (search and CSV export), Security (active sessions, IP bans, API keys)
 // and System (health monitor and failed-job replay).
 import { useCallback, useEffect, useState } from 'react';
-import { api, API_URL } from '../../lib/api';
+import { api, API_URL, ApiError } from '../../lib/api';
 import { deviceName } from './Account';
 import { AdminTabs } from './AdminBlog';
 import { errorText } from '../../lib/errors';
@@ -16,7 +16,6 @@ const th = 'px-4 py-2 text-left text-xs uppercase text-gray-500';
 const td = 'px-4 py-2 align-top';
 type Note = { ok: boolean; text: string } | null;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString() : '-');
-const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 function Notice({ note }: { note: Note }) {
   if (!note) return null;
@@ -46,13 +45,13 @@ function AuditBody() {
     setNote(null);
     try {
       const res = await fetch(`${API_URL}/api/v1/admin/audit/export?q=${encodeURIComponent(q)}`, { credentials: 'include' });
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url; a.download = `eqence-audit-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-    } catch (e) { setNote({ ok: false, text: errText(e, 'Export failed') }); }
+    } catch (e) { setNote({ ok: false, text: errorText(e, 'Export failed') }); }
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / 50)) : 1;
@@ -130,7 +129,7 @@ function SecurityBody() {
 
   const run = async (what: string, fn: () => Promise<unknown>) => {
     setNote(null);
-    try { await fn(); } catch (e) { setNote({ ok: false, text: errText(e, 'That did not work') }); return; }
+    try { await fn(); } catch (e) { setNote({ ok: false, text: errorText(e, 'That did not work') }); return; }
     setNote({ ok: true, text: what });
     await load();
   };
@@ -278,7 +277,7 @@ function SystemBody() {
     setNote(null);
     let r: { replayed: number };
     try { r = await api<{ replayed: number }>('/api/v1/admin/jobs/replay', { method: 'POST', body }); }
-    catch (e) { setNote({ ok: false, text: errText(e, 'Replay failed') }); return; }
+    catch (e) { setNote({ ok: false, text: errorText(e, 'Replay failed') }); return; }
     setNote({ ok: true, text: `${r.replayed} job${r.replayed === 1 ? '' : 's'} put back in the queue.` });
     await load();
   }

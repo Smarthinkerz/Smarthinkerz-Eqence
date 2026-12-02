@@ -34,7 +34,7 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
     try {
       await api(`/api/v1/admin/users/${u.id}`, { method: 'PATCH', body });
       setMsg({ ok: true, text: `${what}: ${u.email}` });
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Change failed' }); return; }
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Change failed') }); return; }
     await load();
   }
 
