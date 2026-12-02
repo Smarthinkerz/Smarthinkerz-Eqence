@@ -14,7 +14,6 @@ export const HOT_LEAD_SCORE = 70;
 // Channels a merchant can log by hand until they connect directly.
 export const MANUAL_PLATFORMS = ['instagram', 'facebook', 'tiktok', 'whatsapp', 'manual'] as const;
 export type ManualPlatform = (typeof MANUAL_PLATFORMS)[number];
-export const MANUAL_CHANNELS = ['comment', 'dm'] as const;
 export const MAX_MANUAL_PER_DAY = 300;
 
 export interface AuthorRef { externalId?: string | null; displayName?: string | null; handle?: string | null }
