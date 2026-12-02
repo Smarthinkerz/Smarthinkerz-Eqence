@@ -1,9 +1,92 @@
 # Eqence agent status
 
-## Current run
-Started 2026-12-02 14:37 Muscat (UTC+4). Status: RUNNING.
-
 ## Last run
+Started 2026-12-02 14:37 Muscat (UTC+4), finished 2026-12-02 14:50 Muscat. Status: FINISHED.
+
+### Audited
+- main 808e16d: pnpm install, lint, type check, build, API and worker builds, 139 unit tests and 96 integration tests
+  (local throwaway Postgres 16, outside services stubbed) all clean. No open PRs, no new issues or comments from
+  Fathi (Needs Fathi 7, 8, 10, 11 still unanswered).
+- Public chat widgets (previous next step 4): SiteChat and DemoChat showed err.message directly, so the Arabic and
+  Japanese site showed English server text, and raw browser errors could appear (fixed, PR #42).
+- Judge.me connect error (previous next step 5): every failure answered "Could not connect to Judge.me" (fix in PR #43,
+  left open, see Needs Fathi 13).
+- Visible focus pass (previous next step 3): Tab through Inbox (with the reply editor open), Connections and Brand voice
+  on the built app, API mocked. Buttons and links all show a focus outline, but 7 text fields showed neither outline
+  nor ring: across the app, fields used outline-none and marked focus only by a 1px red border (fixed, PR #44).
+- Seen in passing: at about 900px wide the signed in app's top menu crowds ("B" for Billing, the email and "Sign out"
+  wrap). Not fixed yet (next step 3).
+
+### Fixed and merged (merge commits, code only, CI green on each)
+- PR #42 `agent/20261202-chat-error-text`: new localizedErrorText in client/src/lib/errors.ts. English site keeps the
+  API's messages (through errorText); Arabic and Japanese show the widget's own failure text, or new localized limit
+  text on a 429. Tests in errors.test.ts and a new guard in no-raw-error-text.test.ts (fails on the old code). Browser
+  checked on the built site, API mocked (429, 500, 502 in en, ar, ja): right text in each language, no outside
+  requests. Merged as 6e86940.
+- PR #44 `agent/20261202-field-focus-ring`: 18 field class strings in 17 files gain focus:ring-2
+  focus:ring-[#C41E3A]/20 (the ring SignIn already used); the Markdown editor frame rings while its textarea has focus.
+  New test/focus-visible.test.ts (fails on the old code). Browser pass after: every Tab stop on the three pages shows
+  an outline or ring; screenshot checked. Merged as ff5174b.
+- After the merges, main ff5174b: lint, check, build, 142 unit tests and 96 integration tests pass locally.
+
+### Verified live
+- Vercel project `eqence` production is still 58bb7ba (created by Fathi); no deployment since. www.eqence.com /,
+  /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up. Nothing to revert.
+
+### Open pull requests
+- #43 `agent/20261202-judgeme-connect-error` (API): connecting a Judge.me store now says either "Judge.me did not
+  accept this shop domain and API token. Check both and try again." (401, 403, 404, no shop info), "Could not reach
+  Judge.me just now. Please try again in a few minutes." (anything else), or the input problem. Unit test plus a
+  journey integration assertion; CI green; 140 unit and 96 integration tests pass. Not merged: the agent's merge was
+  refused because it only takes effect with a server deploy (Needs Fathi 13).
+- Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
+
+### Needs Fathi
+1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
+   #25, #41 (API) and #10, #12, #13, #41 (worker) need a server deploy if they are not there yet. The agent does not
+   deploy to the server.
+2. Vercel does not build agent pushes to main. Redeploy main (now ff5174b) in the Vercel dashboard, or check the
+   project's Git settings so commits from the agent build. Until then PRs #2, #6, #9, #14, #15, #16, #18, #20, #21,
+   #22, #24, #26, #27, #29 to #42 and #44 are not live: the live site still sends visitor IPs to ipapi.co and Google,
+   and the unprotected www.eqence.com/api/waitlist mail endpoint (PR #36) is still reachable. Still the most
+   important item.
+3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
+   https://www.eqence.com.
+4. Supabase organization unpaid: recorded as blocked; no action taken.
+5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
+   refuses writes from any other origin.
+6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
+7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
+   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
+   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
+   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
+8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
+   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
+9. Review the limits listed in the README "Request limits" table and say if any should differ.
+10. Billing page (client/src/pages/app/Billing.tsx): if the plans or usage request fails, the page stays on
+   "Loading..." with no message; it says "AI-drafted"; and a failed checkout shows err.message directly (the only
+   app page not using errorText). All display only, but the page is checkout, so the agent will open a PR and leave it
+   unmerged unless you say it may merge.
+11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
+   I18nContext.tsx (or a translation provider named in the privacy policy).
+12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
+   deleted there (the API server uses its own RESEND_API_KEY).
+13. PR #43 (clearer Judge.me connect errors, API only): review and merge it, then include it in the next server deploy
+   of api.eqence.com. Or say the agent may merge API only PRs that wait for your next server deploy.
+
+### Next steps for the next run
+1. Check Vercel for a build of ff5174b or later; if live, verify the public pages, Arabic and Japanese, the three item
+   language menu, no request to ipapi.co, translate.googleapis.com or Google Fonts, /api/waitlist answering 404, the
+   assistant returning focus on close, /app loading its chunk, the plan cards, an app error message reading as a
+   sentence, chat widget errors in Arabic, and the field focus ring. Revert at once if anything breaks.
+2. If Fathi answered Needs Fathi 7, 8, 10, 11 or 13, act on it (10: open the Billing PR; merge only with his go).
+3. App top menu at medium widths (about 768 to 1024px): the nav in client/src/pages/app/AppShell.tsx crowds and wraps
+   ("B", the email and "Sign out"); make it fit or collapse, with a Playwright screenshot check at 900px.
+4. Focus pass on the remaining app pages (Comments, Leads, Customers, Sequences, Account) the same way; check that
+   no button or link hides its focus outline.
+5. Keep PR #43 rebased on main if main moves under it.
+
+## Previous run
 Started 2026-12-02 08:36 Muscat (UTC+4), finished 2026-12-02 08:46 Muscat. Status: FINISHED.
 
 ### Audited
@@ -81,82 +164,3 @@ Started 2026-12-02 08:36 Muscat (UTC+4), finished 2026-12-02 08:46 Muscat. Statu
 5. API side: the Judge.me connect failure returns only "Could not connect to Judge.me"; consider a clearer message for
    a 401 or 403 from Judge.me ("Judge.me did not accept this shop domain and API token"), with a test (rides the next
    server deploy).
-
-## Previous run
-Started 2026-12-02 02:36 Muscat (UTC+4), finished 2026-12-02 02:50 Muscat. Status: FINISHED.
-
-### Audited
-- main 61aab23: pnpm install, lint, type check, build, worker build, API build, 131 unit tests and 96 integration
-  tests (local throwaway Postgres 16, outside services stubbed) all clean. No open PRs, no new issues or comments
-  from Fathi (Needs Fathi 7, 8, 10, 11 still unanswered).
-- Docs and public copy (previous next step 5): README, docs/intended-schema.md and every FAQ answer checked against
-  the code. The six hour store resync (apps/worker/src/maintenance.ts), the negative review email at a score of
-  minus 0.4 or lower (packages/core/src/pipeline.ts), banned phrase refusal (packages/ai/src/index.ts) and token
-  deletion on disconnect (apps/api/src/routes.ts, account.ts) all exist as described. Nothing advertised is missing.
-- Server side unused exports (previous next step 4): most "unused" exports are used inside their own file (harmless).
-  Never used anywhere: the connector registry in packages/connectors/src/index.ts (registerConnector, getConnector,
-  listConnectors; nothing registers a connector, so getConnector would always throw), the ContentLang type in
-  packages/core/src/cms.ts and MANUAL_CHANNELS in packages/core/src/crm.ts. Dead code only, no behavior; left for a
-  later cleanup PR.
-- Labels in the signed in app (previous next step 3, first part): 13 fields were named only by their placeholder
-  (Customers, Admin Users and audit log search boxes, sequence message text, 9 admin blog fields), and the sequence
-  editor had several identical "Remove" buttons (fixed, PR #39). No icon only buttons without a name.
-
-### Fixed and merged (merge commits, code only, CI green on each)
-- PR #39 `agent/20261202-field-labels`: aria-label on each of the 13 fields; MarkdownEditor gains an ariaLabel prop;
-  sequence Remove buttons read "Remove message N". New test/form-labels.test.ts (every input, textarea and select
-  under client/src has a label; every MarkdownEditor is named by its caller; fails on the old code). Browser checked
-  on the built app with the API mocked: names found, Remove works, no outside requests. Merged as bdff9af.
-- After the merge, main bdff9af: lint, check, build, 135 unit tests and 96 integration tests pass locally; CI on main
-  green.
-
-### Verified live
-- Vercel project `eqence` production is still 58bb7ba (created by Fathi); no deployment since. www.eqence.com /,
-  /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up. /api/waitlist still answers 405 (the old
-  function is live until main is deployed). Nothing to revert.
-
-### Open pull requests
-- None. Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
-
-### Needs Fathi
-1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
-   #25 (API) and #10, #12, #13 (worker) need a server deploy if they are not there yet. The agent does not deploy to
-   the server.
-2. Vercel does not build agent pushes to main. Redeploy main (now bdff9af) in the Vercel dashboard, or check the
-   project's Git settings so commits from the agent build. Until then PRs #2, #6, #9, #14, #15, #16, #18, #20, #21,
-   #22, #24, #26, #27, #29 to #39 are not live: the live site still sends visitor IPs to ipapi.co and Google, and the
-   unprotected www.eqence.com/api/waitlist mail endpoint (PR #36) is still reachable. Still the most important item.
-3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
-   https://www.eqence.com.
-4. Supabase organization unpaid: recorded as blocked; no action taken.
-5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
-   refuses writes from any other origin.
-6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
-7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
-   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
-   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
-   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
-8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
-   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
-9. Review the limits listed in the README "Request limits" table and say if any should differ.
-10. Billing page (client/src/pages/app/Billing.tsx): if the plans or usage request fails, the page stays on
-   "Loading..." with no message; it also says "AI-drafted". Both fixes are display only, but the page is checkout, so
-   the agent will open a PR and leave it unmerged unless you say it may merge.
-11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
-   I18nContext.tsx (or a translation provider named in the privacy policy).
-12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
-   deleted there (the API server uses its own RESEND_API_KEY).
-
-### Next steps for the next run
-1. Check Vercel for a build of bdff9af or later; if live, verify the public pages, Arabic and Japanese, the three item
-   language menu, no request to ipapi.co, translate.googleapis.com or Google Fonts, /api/waitlist answering 404, the
-   assistant returning focus on close, /app loading its chunk, and the plan cards. Revert at once if anything breaks.
-2. If Fathi answered Needs Fathi 7, 8, 10 or 11, act on it (10: open the Billing PR; merge only with his go).
-3. Keyboard pass in the signed in app, second part (Playwright plus a pinned axe-core in a scratch folder, API
-   mocked): inbox approve, edit and reject flow, connections form, brand voice form; visible focus on every control,
-   status messages announced (role="status" or aria-live) after save, approve and connect.
-4. Remove the dead connector registry and the two unused constants found this run, in one small cleanup PR (API and
-   worker bundles only; no behavior change, but it rides the next server deploy).
-5. Check the API error messages the app shows (errorText in client/src/lib) for raw server text or stack traces
-   reaching the screen.
-
