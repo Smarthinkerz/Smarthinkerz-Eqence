@@ -68,7 +68,7 @@ function AuditBody() {
       <Notice note={note} />
       {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
       {!data ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : (
-        <div className={`${card} overflow-x-auto`}>
+        <div className={`${card} relative overflow-x-auto`}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50"><tr><th className={th}>Time</th><th className={th}>Action</th><th className={th}>By</th><th className={th}>Target</th><th className={th}>Detail</th></tr></thead>
             <tbody className="divide-y divide-gray-100">
@@ -143,7 +143,7 @@ function SecurityBody() {
 
       <section className={card}>
         <h2 className="px-5 pt-4 font-semibold text-gray-900">Active sessions {sessions && <span className="text-sm font-normal text-gray-500">({sessions.length})</span>}</h2>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm mt-2">
             <thead className="bg-gray-50"><tr><th className={th}>Account</th><th className={th}>Device</th><th className={th}>Address</th><th className={th}>Since</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody className="divide-y divide-gray-100">

@@ -56,7 +56,7 @@ function Body({ me }: { me: Me }) {
     <div className="space-y-6 max-w-3xl">
       <section className={card}>
         <h1 className="text-lg font-bold text-gray-900">Account</h1>
-        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+        <dl className="mt-3 grid grid-cols-[8rem_minmax(0,1fr)] gap-y-1 text-sm wrap-anywhere">
           <dt className="text-gray-500">Name</dt><dd className="text-gray-900">{me.user.name}</dd>
           <dt className="text-gray-500">Email</dt><dd className="text-gray-900">{me.user.email}{me.user.emailVerified ? '' : ' (not confirmed)'}</dd>
           <dt className="text-gray-500">Two-factor</dt><dd className="text-gray-900">{me.user.twoFactorEnabled ? 'On' : 'Off'}</dd>
