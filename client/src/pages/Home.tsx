@@ -111,7 +111,7 @@ export default function Home({ section }: { section?: string; params?: unknown }
       <main id="main" tabIndex={-1} className="outline-none">
       {/* Silent hero product motion supplied by the user, with foreground content retained above it. */}
       <section
-        aria-label="Eqence product experience"
+        aria-label={t('home.hero_region')}
         className={`relative mt-16 min-h-[28rem] overflow-hidden sm:min-h-[calc(100svh-4rem)] ${videosOff ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-[#5a0f1c]' : 'bg-slate-700'}`}
       >
         {!videosOff && (
@@ -135,12 +135,11 @@ export default function Home({ section }: { section?: string; params?: unknown }
             <button
               type="button"
               onClick={() => toggleBackgroundVideo('hero', heroVideoRef.current, setIsHeroVideoPlaying)}
-              aria-label={isHeroVideoPlaying ? 'Pause hero background video' : 'Play hero background video'}
-              title={isHeroVideoPlaying ? 'Pause background video' : 'Play background video'}
+              aria-label={t(isHeroVideoPlaying ? 'home.video.pause_hero' : 'home.video.play_hero')}
+              title={t(isHeroVideoPlaying ? 'home.video.pause_hero' : 'home.video.play_hero')}
               className="absolute bottom-5 left-5 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-slate-950/65 text-sm text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-950/85 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-slate-700"
             >
               <span aria-hidden="true">{isHeroVideoPlaying ? 'Ⅱ' : '▶'}</span>
-              <span className="sr-only">{isHeroVideoPlaying ? 'Pause' : 'Play'} hero background video</span>
             </button>
           </>
         )}
@@ -216,12 +215,11 @@ export default function Home({ section }: { section?: string; params?: unknown }
             <button
               type="button"
               onClick={() => toggleBackgroundVideo('how-it-works', howItWorksVideoRef.current, setIsHowItWorksVideoPlaying)}
-              aria-label={isHowItWorksVideoPlaying ? 'Pause How It Works background video' : 'Play How It Works background video'}
-              title={isHowItWorksVideoPlaying ? 'Pause background video' : 'Play background video'}
+              aria-label={t(isHowItWorksVideoPlaying ? 'home.video.pause_how' : 'home.video.play_how')}
+              title={t(isHowItWorksVideoPlaying ? 'home.video.pause_how' : 'home.video.play_how')}
               className="absolute right-5 bottom-5 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#C41E3A]/25 bg-white/85 text-sm text-[#C41E3A] shadow-lg backdrop-blur-sm transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#C41E3A] focus:ring-offset-2 focus:ring-offset-white"
             >
               <span aria-hidden="true">{isHowItWorksVideoPlaying ? 'Ⅱ' : '▶'}</span>
-              <span className="sr-only">{isHowItWorksVideoPlaying ? 'Pause' : 'Play'} How It Works background video</span>
             </button>
           </>
         )}
