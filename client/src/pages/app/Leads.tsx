@@ -7,6 +7,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { sourceLabel } from './Inbox';
+import { revealOnFocus } from '../../lib/revealOnFocus';
 
 export interface CustomerRow {
   id: string; displayName: string | null; stage: string; tags: string[]; email: string | null; phone: string | null; notes: string | null;
@@ -105,7 +106,7 @@ function Body() {
           {s.total ? 'No leads at this stage.' : <>No leads yet. A customer becomes a lead when a review, comment or message of theirs shows intent to buy (score {data.minScore ?? 40} or more). <Link href="/app/comments" className="text-[#C41E3A] hover:underline">Add a comment</Link> to see it work.</>}
         </div>
       ) : (
-        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200">
+        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200" onFocus={revealOnFocus}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
               <tr><th className="px-4 py-2">Lead</th><th className="px-4 py-2">Source</th><th className="px-4 py-2">Score</th><th className="px-4 py-2">Intent</th><th className="px-4 py-2">Stage</th><th className="px-4 py-2">Last activity</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>

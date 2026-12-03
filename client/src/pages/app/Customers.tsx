@@ -9,6 +9,7 @@ import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { channelLabel, sourceLabel } from './Inbox';
 import { ago, intentLabel, ScoreBadge, stageLabel, StageSelect, type CustomerRow } from './Leads';
+import { revealOnFocus } from '../../lib/revealOnFocus';
 
 interface TimelineItem {
   id: string; source: string; channelType: string; subject: string | null; title: string | null; body: string; rating: number | null;
@@ -55,7 +56,7 @@ function Body() {
           {data.total ? 'Nobody matches this search.' : 'No customers yet. Each person who leaves a review, comment or message gets a record here automatically.'}
         </div>
       ) : (
-        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200">
+        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200" onFocus={revealOnFocus}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
               <tr><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Source</th><th className="px-4 py-2">History</th><th className="px-4 py-2">Rating</th><th className="px-4 py-2">Buying score</th><th className="px-4 py-2">Stage</th><th className="px-4 py-2">Last seen</th></tr>

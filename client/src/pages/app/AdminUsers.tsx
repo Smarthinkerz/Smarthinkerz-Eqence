@@ -5,6 +5,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
+import { revealOnFocus } from '../../lib/revealOnFocus';
 
 interface Row {
   id: string; name: string; email: string; emailVerified: boolean; role: string; isSuperUser: boolean;
@@ -50,7 +51,7 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
       {msg && <div role={msg.ok ? 'status' : 'alert'} className={`p-3 rounded-lg text-sm ${msg.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</div>}
       {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
       {rows === null ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : (
-        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200">
+        <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200" onFocus={revealOnFocus}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
               <tr><th className="px-4 py-2">Account</th><th className="px-4 py-2">Role</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Security</th><th className="px-4 py-2">Joined</th><th className="px-4 py-2"><span className="sr-only">Actions</span></th></tr>
