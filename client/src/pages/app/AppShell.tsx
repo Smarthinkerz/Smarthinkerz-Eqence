@@ -38,29 +38,29 @@ export default function AppShell({ children, admin = false }: { children: (me: M
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b border-gray-200">
+        {/* Two rows: brand and account on top, the menu below. The menu wraps instead of
+            crowding the email and Sign out at medium widths. */}
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 min-w-0">
-            <Link href="/app" className="text-xl font-bold text-[#C41E3A]">Eqence</Link>
-            <nav aria-label="App" className="flex gap-1 overflow-x-auto">
-              {[...nav, ...(me.user.role === 'admin' || me.user.isSuperUser ? [{ href: '/app/admin', label: 'Admin' }] : [])].map((n) => {
-                const active = location === n.href || (n.label === 'Admin' && location.startsWith('/app/admin'));
-                return (
-                  <Link key={n.href} href={n.href} aria-current={active ? 'page' : undefined}
-                    className={`px-3 py-1.5 rounded-md text-sm whitespace-nowrap ${active ? 'bg-red-50 text-[#C41E3A] font-semibold' : 'text-gray-600 hover:text-gray-900'}`}>
-                    {n.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden sm:inline text-gray-500 truncate max-w-48">{me.user.email}</span>
-            <button className="text-gray-600 hover:text-gray-900"
+          <Link href="/app" className="text-xl font-bold text-[#C41E3A]">Eqence</Link>
+          <div className="flex items-center gap-3 text-sm min-w-0">
+            <span className="hidden sm:inline text-gray-500 truncate max-w-64">{me.user.email}</span>
+            <button className="text-gray-600 hover:text-gray-900 whitespace-nowrap"
               onClick={async () => { await auth.signOut().catch(() => {}); navigate('/app/sign-in'); }}>
               Sign out
             </button>
           </div>
         </div>
+        <nav aria-label="App" className="max-w-6xl mx-auto px-4 pb-2 flex flex-wrap gap-1">
+          {[...nav, ...(me.user.role === 'admin' || me.user.isSuperUser ? [{ href: '/app/admin', label: 'Admin' }] : [])].map((n) => {
+            const active = location === n.href || (n.label === 'Admin' && location.startsWith('/app/admin'));
+            return (
+              <Link key={n.href} href={n.href} aria-current={active ? 'page' : undefined}
+                className={`px-3 py-1.5 rounded-md text-sm whitespace-nowrap ${active ? 'bg-red-50 text-[#C41E3A] font-semibold' : 'text-gray-600 hover:text-gray-900'}`}>
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
       </header>
       <main id="main" className="max-w-6xl mx-auto px-4 py-6">
         {admin && !(me.user.role === 'admin' || me.user.isSuperUser)
