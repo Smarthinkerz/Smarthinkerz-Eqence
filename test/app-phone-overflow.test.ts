@@ -25,7 +25,7 @@ test('every horizontal scroll box in the app is positioned, so hidden headings s
 });
 
 test('message cards wrap long unbroken words', () => {
-  const m = read('Inbox.tsx').match(/<article className="([^"]*)"/);
+  const m = read('Inbox.tsx').match(/<article\b[^>]*?className="([^"]*)"/);
   assert.ok(m, 'ReviewCard has an article');
   assert.match(m[1], /\bwrap-anywhere\b/);
 });

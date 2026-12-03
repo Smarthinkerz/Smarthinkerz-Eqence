@@ -1,11 +1,12 @@
 // Unified inbox: every review, comment and message with its sentiment, and the reply
 // workflow (draft with AI, edit, approve and post, or reject). Items added by hand cannot
 // be posted by Eqence, so approving one copies the reply for the merchant to paste.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, type InteractionRow, type ReplyRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { failedReplyNotice } from '../../lib/replyStatus';
+import { focusFirst, focusLost } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
@@ -73,7 +74,7 @@ function InboxBody() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 flex-wrap">
           {filters.map((f) => (
-            <button key={f.key} onClick={() => setFilter(f.key)}
+            <button key={f.key} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}
               className={`px-3 py-1.5 rounded-md text-sm ${filter === f.key ? 'bg-[#C41E3A] text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>
               {f.label}
             </button>
@@ -112,6 +113,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const rtl = row.language === 'ar';
+  const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => { setText(open?.body ?? ''); }, [open?.id, open?.body]);
 
@@ -120,8 +122,13 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
     try { await fn(); }
     catch (err) { setError(errorText(err, 'Something went wrong.')); return; }
     finally { setBusy(false); }
+    // The pressed button is usually replaced now (Approve, Discard and Draft swap the
+    // controls), so keep keyboard focus on this card instead of losing it to the page.
+    cardRef.current?.focus();
     // Outside the try: the page's refresh reports its own failure.
-    onChange();
+    await onChange();
+    // The refresh can drop the card (a filter no longer matches it): go to the main region.
+    if (focusLost()) focusFirst(cardRef.current);
   }
 
   const approve = (reply: ReplyRow) => run(async () => {
@@ -132,8 +139,8 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
   });
 
   return (
-    <article className="bg-white rounded-xl border border-gray-200 p-5 wrap-anywhere">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <article ref={cardRef} tabIndex={-1} aria-labelledby={`card-${row.id}`} className="bg-white rounded-xl border border-gray-200 p-5 wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">
+      <div id={`card-${row.id}`} className="flex flex-wrap items-center gap-2 text-sm">
         {row.rating != null && <span aria-label={`${row.rating} out of 5 stars`} className="text-amber-500">{'★'.repeat(row.rating)}<span className="text-gray-300">{'★'.repeat(5 - row.rating)}</span></span>}
         {row.sentiment && <span className={`px-2 py-0.5 rounded border text-xs ${sentimentStyle[row.sentiment]}`}>{row.sentiment}</span>}
         {row.leadScore != null && row.leadScore >= 40 && <span className={`px-2 py-0.5 rounded border text-xs ${row.leadScore >= 70 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-sky-50 text-sky-800 border-sky-200'}`} title="How strongly this customer shows intent to buy">buying intent {row.leadScore}</span>}
