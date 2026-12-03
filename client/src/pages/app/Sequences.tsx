@@ -1,11 +1,12 @@
 // Auto-DM sequence builder, carried over from Comment to Customer: a trigger (buying
 // intent and keywords) and up to ten timed messages. Sequences are saved and ready;
 // they start sending once a messaging channel (Instagram or Facebook) is connected.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { delayLabel } from '../../lib/sequences';
+import { focusFirst } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 
@@ -28,6 +29,25 @@ function Body() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Keyboard focus: the form heading when the form opens, the button that opened it (or the
+  // page heading) when it closes, and the message before a removed one.
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
+  const newButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{ kind: 'form' } | { kind: 'closed' } | { kind: 'step'; index: number } | null>(null);
+  useEffect(() => {
+    if (!focusTarget) return;
+    if (focusTarget.kind === 'form') focusFirst(formHeading.current);
+    else if (focusTarget.kind === 'closed') focusFirst(opener.current, newButton.current, pageHeading.current);
+    else focusFirst(document.getElementById(`sq-step-${focusTarget.index}`));
+    setFocusTarget(null);
+  }, [focusTarget]);
+  const openDraft = (d: Draft) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDraft(d); setNote(null); setFocusTarget({ kind: 'form' });
+  };
+  const closeDraft = () => { setDraft(null); setFocusTarget({ kind: 'closed' }); };
   const load = () => api<Listing>('/api/v1/sequences').then((d) => { setData(d); setLoadError(null); });
   const firstLoad = () => {
     setLoadError(null);
@@ -44,7 +64,7 @@ function Body() {
     try {
       const { id, ...body } = draft;
       await api(id ? `/api/v1/sequences/${id}` : '/api/v1/sequences', { method: id ? 'PUT' : 'POST', body });
-      setDraft(null);
+      closeDraft();
       setNote({ ok: true, text: 'Sequence saved.' });
     } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); return; } finally { setBusy(false); }
     // Outside the try: a failed reload must not read as a failed save.
@@ -55,6 +75,9 @@ function Body() {
     if (!confirm(`Delete the sequence "${s.name}"?`)) return;
     try { await api(`/api/v1/sequences/${s.id}`, { method: 'DELETE' }); }
     catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); return; }
+    // Its Delete button is gone with it.
+    opener.current = null;
+    setFocusTarget({ kind: 'closed' });
     reload();
   }
 
@@ -72,8 +95,8 @@ function Body() {
       {loadError && <LoadError message={loadError} onRetry={firstLoad} />}
       <section className="bg-white rounded-xl border border-gray-200 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-lg font-bold text-gray-900">Auto-DM sequences</h1>
-          {data.allowed && !draft && data.sequences.length < data.maxSequences && <button className="btn-primary text-sm px-4 py-2" onClick={() => { setDraft(blank()); setNote(null); }}>New sequence</button>}
+          <h1 ref={pageHeading} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Auto-DM sequences</h1>
+          {data.allowed && !draft && data.sequences.length < data.maxSequences && <button ref={newButton} className="btn-primary text-sm px-4 py-2" onClick={() => openDraft(blank())}>New sequence</button>}
         </div>
         <p className="text-sm text-gray-600 mt-1">Plan a series of private messages for customers who show buying intent: when it starts, and what is sent after each delay.</p>
         {!data.sending && (
@@ -91,7 +114,7 @@ function Body() {
 
       {draft && (
         <form onSubmit={save} className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-          <h2 className="font-semibold text-gray-900">{draft.id ? 'Edit sequence' : 'New sequence'}</h2>
+          <h2 ref={formHeading} tabIndex={-1} className="font-semibold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">{draft.id ? 'Edit sequence' : 'New sequence'}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="sq-name" className="block text-xs font-medium text-gray-700 mb-1">Name</label>
@@ -116,9 +139,9 @@ function Body() {
                       onChange={(e) => setStep(i, { delayMinutes: Math.max(0, Math.min(43200, Math.floor(Number(e.target.value) || 0))) })} />
                     minutes <span className="text-gray-500">({delayLabel(s.delayMinutes)})</span>
                   </label>
-                  {draft.steps.length > 1 && <button type="button" aria-label={`Remove message ${i + 1}`} className="text-red-700 hover:underline" onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}>Remove</button>}
+                  {draft.steps.length > 1 && <button type="button" aria-label={`Remove message ${i + 1}`} className="text-red-700 hover:underline" onClick={() => { setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) }); setFocusTarget({ kind: 'step', index: Math.max(0, i - 1) }); }}>Remove</button>}
                 </div>
-                <textarea aria-label={`Message ${i + 1} text`} dir="auto" rows={3} required maxLength={1000} className={`${input} mt-2`} placeholder="What should this message say?" value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} />
+                <textarea id={`sq-step-${i}`} aria-label={`Message ${i + 1} text`} dir="auto" rows={3} required maxLength={1000} className={`${input} mt-2`} placeholder="What should this message say?" value={s.body} onChange={(e) => setStep(i, { body: e.target.value })} />
                 <div className="text-right text-[11px] text-gray-500">{s.body.length} / 1000</div>
               </li>
             ))}
@@ -129,7 +152,7 @@ function Body() {
               <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} /> Active</label>
             </div>
             <div className="flex gap-2">
-              <button type="button" className={btn} onClick={() => setDraft(null)}>Cancel</button>
+              <button type="button" className={btn} onClick={closeDraft}>Cancel</button>
               <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Saving…' : 'Save sequence'}</button>
             </div>
           </div>
@@ -148,7 +171,7 @@ function Body() {
                 </div>
                 {data.allowed && (
                   <div className="flex gap-2">
-                    <button className={btn} onClick={() => { setDraft({ id: s.id, name: s.name, triggerIntent: s.triggerIntent, triggerKeywords: s.triggerKeywords, steps: s.steps, isActive: s.isActive }); setNote(null); }}>Edit</button>
+                    <button className={btn} onClick={() => openDraft({ id: s.id, name: s.name, triggerIntent: s.triggerIntent, triggerKeywords: s.triggerKeywords, steps: s.steps, isActive: s.isActive })}>Edit</button>
                     <button className={`${btn} text-red-700 border-red-200`} onClick={() => remove(s)}>Delete</button>
                   </div>
                 )}
