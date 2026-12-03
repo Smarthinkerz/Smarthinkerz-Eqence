@@ -132,7 +132,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
   });
 
   return (
-    <article className="bg-white rounded-xl border border-gray-200 p-5">
+    <article className="bg-white rounded-xl border border-gray-200 p-5 wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {row.rating != null && <span aria-label={`${row.rating} out of 5 stars`} className="text-amber-500">{'★'.repeat(row.rating)}<span className="text-gray-300">{'★'.repeat(5 - row.rating)}</span></span>}
         {row.sentiment && <span className={`px-2 py-0.5 rounded border text-xs ${sentimentStyle[row.sentiment]}`}>{row.sentiment}</span>}
