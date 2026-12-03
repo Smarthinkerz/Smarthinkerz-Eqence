@@ -1,5 +1,9 @@
 // Public site navigation, shared by the home page and the blog. On the home page the
 // section links scroll in place; elsewhere they lead back to that section of the home page.
+// Below the md breakpoint the section links do not fit in the bar, so a Menu button opens
+// them (and Sign in, which phones also lose) in a panel under the bar.
+import { useEffect, useRef, useState } from 'react';
+import { Menu, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import { useI18n } from '../contexts/I18nContext';
 import { LanguageToggle } from './LanguageToggle';
@@ -14,6 +18,20 @@ export default function SiteNav() {
   // Front page only: the way back to the parent site, in the middle of the bar.
   const back = 'items-center gap-1.5 whitespace-nowrap text-sm font-medium text-gray-700 hover:text-[#C41E3A] transition-colors';
   const arrow = <span aria-hidden className="rtl:rotate-180">←</span>;
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // Close the panel when the page changes, and on Escape (focus goes back to the button).
+  useEffect(() => { setOpen(false); }, [location]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); menuButton.current?.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+  const close = () => setOpen(false);
+  const item = 'block rounded-md px-3 py-3 text-base text-gray-700 hover:bg-gray-50 hover:text-gray-900';
 
   return (
     <>
@@ -45,7 +63,17 @@ export default function SiteNav() {
           </>
         )}
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/blog" className={`md:hidden ${blogActive ? 'text-sm font-semibold text-[#C41E3A]' : link} px-1`}>{t('nav.blog')}</Link>
+          <button
+            ref={menuButton}
+            type="button"
+            className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+            aria-expanded={open}
+            aria-controls="site-menu"
+            aria-label={t('nav.menu')}
+            onClick={() => setOpen(o => !o)}
+          >
+            {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+          </button>
           <LanguageToggle />
           <Link href="/app/sign-in" className="hidden sm:inline text-sm font-medium text-gray-700 hover:text-gray-900 px-2 py-2 transition-colors">
             {t('nav.login')}
@@ -55,6 +83,18 @@ export default function SiteNav() {
           </Link>
         </div>
       </div>
+      {open && (
+        <div id="site-menu" className="md:hidden border-t border-gray-100 bg-white shadow-sm">
+          <div className="container py-2">
+            <a href={section('features')} className={item} onClick={close}>{t('nav.features')}</a>
+            <a href={section('how-it-works')} className={item} onClick={close}>{t('howit.title')}</a>
+            <a href={section('pricing')} className={item} onClick={close}>{t('nav.pricing')}</a>
+            <Link href="/blog" className={item} aria-current={blogActive ? 'page' : undefined} onClick={close}>{t('nav.blog')}</Link>
+            <Link href="/faq" className={item} onClick={close}>{t('nav.faq')}</Link>
+            <Link href="/app/sign-in" className={`sm:hidden ${item}`} onClick={close}>{t('nav.login')}</Link>
+          </div>
+        </div>
+      )}
       {/* Phones: the bar has no room, so the link gets its own centred strip under it. */}
       {onHome && (
         <a href="https://smarthinkerz.com" className={`flex sm:hidden h-8 justify-center border-t border-gray-100 bg-white/95 !text-xs ${back}`}>
