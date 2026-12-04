@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { auth } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { LiveText } from '../../components/LiveNote';
 
 export default function ResetPassword() {
   const token = new URLSearchParams(useSearch()).get('token') ?? '';
@@ -30,7 +31,7 @@ export default function ResetPassword() {
           : state === 'done' ? <p className="text-gray-700">Your password is changed. <Link href="/app/sign-in" className="text-[#C41E3A] hover:underline">Sign in</Link></p>
           : (
             <form onSubmit={submit} className="space-y-4">
-              {state === 'error' && <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
+              <LiveText text={state === 'error' && error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
               <input type="password" aria-label="New password" minLength={10} required autoComplete="new-password"
                 value={password} onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />

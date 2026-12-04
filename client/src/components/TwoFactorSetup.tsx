@@ -4,6 +4,7 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { LiveText } from './LiveNote';
 
 const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
@@ -49,7 +50,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
         <h1 className="text-lg font-bold text-gray-900">Set up two-factor sign-in</h1>
         <p className="text-sm text-gray-600 mt-1">Admin access needs a code from an authenticator app as well as your password. This takes about a minute and is only needed once.</p>
       </div>
-      {error && <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
+      <LiveText text={error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
       {!setup ? (
         <form onSubmit={start} className="space-y-3">
           <label htmlFor="tfa-pw" className="block text-sm font-medium text-gray-700">Confirm your password</label>

@@ -7,7 +7,7 @@ import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
-import LiveNote from '../../components/LiveNote';
+import LiveNote, { LiveText } from '../../components/LiveNote';
 
 export interface AdminPost {
   id: string; slug: string; status: 'draft' | 'published';
@@ -193,11 +193,8 @@ function EditBody() {
               <h2 className="font-semibold text-gray-900">العربية (Arabic, optional)</h2>
               <button className={btn} disabled={!!busy} onClick={translateToArabic}>{busy === 'translate_ar' ? 'Translating…' : 'Translate from English with AI'}</button>
             </div>
-            {busy === 'translate_ar' && (
-              <p role="status" className="text-sm text-gray-500">
-                {(post.bodyEn ?? '').trim().split(/\s+/).length > 1000 ? 'Translating a long post. This can take two to three minutes; keep this page open.' : 'Translating. This can take up to a minute.'}
-              </p>
-            )}
+            <LiveText kind="status" className="text-sm text-gray-500"
+              text={busy === 'translate_ar' && ((post.bodyEn ?? '').trim().split(/\s+/).length > 1000 ? 'Translating a long post. This can take two to three minutes; keep this page open.' : 'Translating. This can take up to a minute.')} />
             <input aria-label="Arabic title" dir="rtl" className={input} placeholder="العنوان" value={post.titleAr ?? ''} onChange={(e) => set('titleAr', e.target.value)} maxLength={300} />
             <textarea aria-label="Arabic excerpt" dir="rtl" className={input} rows={2} placeholder="المقتطف" value={post.excerptAr ?? ''} onChange={(e) => set('excerptAr', e.target.value)} maxLength={600} />
             <MarkdownEditor ariaLabel="Arabic post text" dir="rtl" rows={12} placeholder="نص المقالة" value={post.bodyAr ?? ''} onChange={(v) => set('bodyAr', v)} />
@@ -242,7 +239,8 @@ function EditBody() {
               }}>SEO fields</button>
               <button className={btn} disabled={!!busy || !(post.bodyEn ?? '').trim()} onClick={async () => { const t = await ai('improve', post.bodyEn ?? ''); if (t) setAiOut(t); }}>Improve body</button>
             </div>
-            {busy && !['save', 'upload'].includes(busy) && <p role="status" className="text-sm text-gray-500">{busy === 'full_post' ? (length === 'long' ? 'Writing a long post. This can take two to three minutes; keep this page open.' : length === 'medium' ? 'Writing. This can take up to a minute.' : 'Writing…') : 'Working…'}</p>}
+            <LiveText kind="status" className="text-sm text-gray-500"
+              text={!!busy && !['save', 'upload', 'translate_ar'].includes(busy) && (busy === 'full_post' ? (length === 'long' ? 'Writing a long post. This can take two to three minutes; keep this page open.' : length === 'medium' ? 'Writing. This can take up to a minute.' : 'Writing…') : 'Working…')} />
             {aiOut && <p className="text-xs text-gray-500">{aiOut.trim().split(/\s+/).filter(Boolean).length.toLocaleString()} words</p>}
             {aiOut && (
               <div className="space-y-2">

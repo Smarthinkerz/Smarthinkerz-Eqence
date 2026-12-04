@@ -8,6 +8,7 @@ import { errorText } from '../../lib/errors';
 import { failedReplyNotice } from '../../lib/replyStatus';
 import { focusFirst, focusLost } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
+import { LiveText } from '../../components/LiveNote';
 import AppShell from './AppShell';
 
 const sentimentStyle: Record<string, string> = {
@@ -161,8 +162,8 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
         </div>
       )}
 
-      {error && <div role="alert" className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200">{error}</div>}
-      {open?.status === 'failed' && <div role="alert" className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200">{failedReplyNotice(open.error)}</div>}
+      <LiveText text={error} className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200" />
+      <LiveText text={open?.status === 'failed' && failedReplyNotice(open.error)} className="mt-3 p-2 rounded bg-red-50 text-red-700 text-sm border border-red-200" />
 
       {!sent && (open ? (
         <div className="mt-4 space-y-2">
