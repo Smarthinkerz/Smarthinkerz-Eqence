@@ -5,6 +5,7 @@ import { Link } from 'wouter';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
+import { LiveText } from '../../components/LiveNote';
 import AppShell from './AppShell';
 import { sourceLabel } from './Inbox';
 import { revealOnFocus } from '../../lib/revealOnFocus';
@@ -99,7 +100,7 @@ function Body() {
         <button className="px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50" disabled={!s.total} onClick={exportCsv}>Export CSV</button>
       </div>
       {loadError && <LoadError message={loadError} onRetry={retry} />}
-      {error && <div role="alert" className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+      <LiveText text={error} className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" />
 
       {data.leads.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">

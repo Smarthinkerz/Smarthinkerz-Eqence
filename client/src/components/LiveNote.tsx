@@ -27,3 +27,18 @@ export default function LiveNote({ note, inline, className = '', okClass, errCla
     </>
   );
 }
+
+type TextProps = {
+  /** The message, or empty/null/false while there is none. */
+  text: string | null | undefined | false;
+  /** "alert" for errors (default), "status" for progress and success. */
+  kind?: 'alert' | 'status';
+  className?: string;
+  inline?: boolean;
+};
+
+/** One live region that stays mounted (visually hidden while empty) and only changes its text. */
+export function LiveText({ text, kind = 'alert', className = '', inline }: TextProps) {
+  const Tag = inline ? 'span' : 'div';
+  return <Tag role={kind} className={text ? className : 'sr-only'}>{text || ''}</Tag>;
+}

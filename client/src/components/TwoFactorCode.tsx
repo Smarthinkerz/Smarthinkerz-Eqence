@@ -1,6 +1,7 @@
 // Second sign-in step for accounts with two-factor on: the authenticator code, or a backup code.
 import { useState } from 'react';
 import { api } from '../lib/api';
+import { LiveText } from './LiveNote';
 
 const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 text-gray-900 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
@@ -23,7 +24,7 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      {error && <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
+      <LiveText text={error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
       <label htmlFor="tfa-step-code" className="block text-sm font-medium text-gray-700">
         {backup ? 'Backup code' : '6-digit code from your authenticator app'}
       </label>

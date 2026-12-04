@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../contexts/I18nContext';
 import { api } from '../lib/api';
 import { localizedErrorText } from '../lib/errors';
+import { LiveText } from './LiveNote';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
@@ -125,7 +126,7 @@ export default function SiteChat() {
           </div>
         ))}
         {busy && <div className="max-w-[85%] rounded-2xl rounded-ss-sm bg-white px-3 py-2 text-gray-500 shadow-sm">{c.thinking}</div>}
-        {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+        <LiveText text={error} className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" />
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="border-t border-gray-200 bg-white p-3">

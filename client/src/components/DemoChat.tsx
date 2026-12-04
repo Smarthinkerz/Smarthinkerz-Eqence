@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { useI18n } from '../contexts/I18nContext';
 import { api } from '../lib/api';
 import { localizedErrorText } from '../lib/errors';
+import { LiveText } from './LiveNote';
 
 interface Result { reply: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed'; score: number }
 
@@ -72,7 +73,7 @@ export default function DemoChat() {
             </div>
             <button className="btn-primary px-5 py-2.5 text-sm disabled:opacity-60" disabled={busy || !message.trim()}>{busy ? c.busy : c.button}</button>
           </div>
-          {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+          <LiveText text={error} className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" />
           {result && (
             <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4" aria-live="polite">
               <div className="flex flex-wrap items-center gap-2 text-xs">
