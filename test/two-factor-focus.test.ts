@@ -17,7 +17,7 @@ test('the QR code step takes focus on its first instruction', () => {
 });
 
 test('finishing setup moves focus to the main region that stays mounted', () => {
-  assert.match(shell, /<main ref=\{main\} id="main" tabIndex=\{-1\}/);
+  assert.match(shell, /<main id="main" tabIndex=\{-1\} ref=\{main\}/);
   assert.match(shell, /<TwoFactorSetup onDone=\{setupDone\} \/>/);
   assert.match(shell, /function setupDone\(\) \{\s*main\.current\?\.focus\(\);\s*reload\(\);\s*\}/);
   // the hook must run before the loading early return so hook order never changes

@@ -69,7 +69,7 @@ export default function AppShell({ children, admin = false }: { children: (me: M
           })}
         </nav>
       </header>
-      <main ref={main} id="main" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-6 outline-none">
+      <main id="main" tabIndex={-1} ref={main} className="max-w-6xl mx-auto px-4 py-6 outline-none">
         {admin && !(me.user.role === 'admin' || me.user.isSuperUser)
           ? <p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-700">This area is for Eqence administrators.</p>
           : admin && !me.user.twoFactorEnabled
