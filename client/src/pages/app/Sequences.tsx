@@ -9,6 +9,7 @@ import { delayLabel } from '../../lib/sequences';
 import { focusFirst } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
+import LiveNote from '../../components/LiveNote';
 
 interface Step { delayMinutes: number; body: string }
 interface Sequence { id: string; name: string; triggerIntent: number; triggerKeywords: string; steps: Step[]; isActive: boolean; updatedAt: string }
@@ -109,7 +110,7 @@ function Body() {
             Auto-DM sequences are included from the <b>{data.minPlan ?? 'next'}</b> plan up. <Link href="/app/billing" className="text-[#C41E3A] underline">See plans</Link>
           </p>
         )}
-        {note && <div role={note.ok ? 'status' : 'alert'} className={`mt-3 p-3 rounded-lg text-sm ${note.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{note.text}</div>}
+        <LiveNote note={note} className="mt-3 p-3 rounded-lg text-sm" />
       </section>
 
       {draft && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ConnectionRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import AppShell from './AppShell';
+import LiveNote from '../../components/LiveNote';
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 
@@ -62,8 +63,8 @@ function ConnectionsBody() {
         <p className="text-sm text-gray-600 mt-1">
           In Judge.me (Shopify admin → Apps → Judge.me), open <b>Settings → Integrations</b> and click <b>View API tokens</b>. Copy the <b>Private API Token</b> (not the public one) and your <b>shop domain</b> (yourstore.myshopify.com) and paste them here. The token is stored encrypted and is only used to read your reviews and post the replies you approve.
         </p>
-        {message && <div role={message.kind === 'err' ? 'alert' : 'status'}
-          className={`mt-4 p-3 rounded-lg text-sm ${message.kind === 'err' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-800 border border-green-200'}`}>{message.text}</div>}
+        <LiveNote note={message && { ok: message.kind !== 'err', text: message.text }} className="mt-4 p-3 rounded-lg text-sm border"
+          okClass="bg-green-50 text-green-800 border-green-200" errClass="bg-red-50 text-red-700 border-red-200" />
         <form onSubmit={connect} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div>
             <label htmlFor="shop" className="block text-xs font-medium text-gray-700 mb-1">Store domain</label>

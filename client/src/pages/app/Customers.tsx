@@ -10,6 +10,7 @@ import AppShell from './AppShell';
 import { channelLabel, sourceLabel } from './Inbox';
 import { ago, intentLabel, ScoreBadge, stageLabel, StageSelect, type CustomerRow } from './Leads';
 import { revealOnFocus } from '../../lib/revealOnFocus';
+import LiveNote from '../../components/LiveNote';
 
 interface TimelineItem {
   id: string; source: string; channelType: string; subject: string | null; title: string | null; body: string; rating: number | null;
@@ -192,7 +193,7 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
           </label>
           <div className="flex items-center gap-3">
             <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-            {note && <span role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-green-700' : 'text-red-700'}`}>{note.text}</span>}
+            <LiveNote note={note} inline className="text-sm" />
           </div>
         </form>
       </div>

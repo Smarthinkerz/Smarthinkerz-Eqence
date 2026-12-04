@@ -8,6 +8,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { ReviewCard, sourceLabel } from './Inbox';
+import LiveNote from '../../components/LiveNote';
 
 const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 const PLATFORMS = ['instagram', 'facebook', 'tiktok', 'whatsapp', 'manual'];
@@ -102,7 +103,7 @@ function Body() {
           </label>
           <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
             <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
-            {note && <span role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-green-700' : 'text-red-700'}`}>{note.text}</span>}
+            <LiveNote note={note} inline className="text-sm" />
           </div>
         </form>
       </section>

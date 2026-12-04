@@ -8,6 +8,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
+import LiveNote from '../../components/LiveNote';
 
 const GROUPS: { title: string; page: string; keys: string[] }[] = [
   { title: 'Navigation', page: '/', keys: ['nav.features', 'nav.pricing', 'nav.blog', 'nav.smarthinkerz', 'nav.login', 'nav.register'] },
@@ -81,7 +82,7 @@ function Body() {
           ))}
         </div>
         <div className="flex items-center gap-3">
-          {msg && <span role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`}>{msg.text}</span>}
+          <LiveNote note={msg} inline className="text-sm" />
           <button onClick={save} disabled={busy || changed.length === 0} className="btn-primary text-sm px-4 py-2 disabled:opacity-50">
             {busy ? 'Saving…' : changed.length ? `Save ${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes'}
           </button>
