@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import TwoFactorCode from '../../components/TwoFactorCode';
 import { ApiError, auth } from '../../lib/api';
@@ -19,6 +19,18 @@ export default function SignIn() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [needCode, setNeedCode] = useState(false);
+
+  // A message from one form (a wrong password, a sent link) does not belong to the next one.
+  // The pressed link goes away with the old form, so focus moves to the new form's heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const switched = useRef(false);
+  function switchMode(m: 'in' | 'up' | 'forgot') {
+    setMode(m); setError(''); setNotice('');
+    switched.current = true;
+  }
+  useEffect(() => {
+    if (switched.current) heading.current?.focus();
+  }, [mode]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +61,7 @@ export default function SignIn() {
     <main className="min-h-screen flex items-center justify-center p-6 bg-gray-50">
       <div className="w-full max-w-md">
         <Link href="/" className="text-[#C41E3A] font-bold text-2xl">Eqence</Link>
-        <h1 className="text-2xl font-bold text-gray-900 mt-6 mb-6">
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold text-gray-900 mt-6 mb-6 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">
           {mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create your account' : 'Reset your password'}
         </h1>
         <LiveNote note={error ? { ok: false, text: error } : notice ? { ok: true, text: notice } : null} className="mb-4 p-3 rounded-lg border text-sm"
@@ -80,10 +92,10 @@ export default function SignIn() {
         </form>)}
         <div className="mt-5 text-sm text-gray-600 space-y-2">
           {mode === 'in' && <>
-            <button className="text-[#C41E3A] hover:underline" onClick={() => setMode('forgot')}>Forgot your password?</button>
-            <p>New to Eqence? <button className="text-[#C41E3A] hover:underline" onClick={() => setMode('up')}>Create an account</button></p>
+            <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('forgot')}>Forgot your password?</button>
+            <p>New to Eqence? <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('up')}>Create an account</button></p>
           </>}
-          {mode !== 'in' && <button className="text-[#C41E3A] hover:underline" onClick={() => setMode('in')}>Back to sign in</button>}
+          {mode !== 'in' && <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('in')}>Back to sign in</button>}
         </div>
       </div>
     </main>
