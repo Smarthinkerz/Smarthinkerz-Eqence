@@ -3,6 +3,7 @@ import { Link, useLocation, useSearch } from 'wouter';
 import TwoFactorCode from '../../components/TwoFactorCode';
 import { ApiError, auth } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import LiveNote from '../../components/LiveNote';
 
 const inputClass = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
@@ -51,8 +52,8 @@ export default function SignIn() {
         <h1 className="text-2xl font-bold text-gray-900 mt-6 mb-6">
           {mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create your account' : 'Reset your password'}
         </h1>
-        {error && <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
-        {notice && <div role="status" className="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm">{notice}</div>}
+        <LiveNote note={error ? { ok: false, text: error } : notice ? { ok: true, text: notice } : null} className="mb-4 p-3 rounded-lg border text-sm"
+          okClass="bg-green-50 border-green-200 text-green-800" errClass="bg-red-50 border-red-200 text-red-700" />
         {needCode ? <TwoFactorCode onVerified={() => navigate(next)} /> : (
         <form onSubmit={submit} className="space-y-4">
           {mode === 'up' && (

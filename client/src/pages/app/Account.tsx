@@ -6,6 +6,7 @@ import { api, API_URL, type Me, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
+import LiveNote from '../../components/LiveNote';
 
 const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 const card = 'bg-white rounded-xl border border-gray-200 p-5';
@@ -19,8 +20,7 @@ export default function Account() {
 }
 
 function Notice({ note }: { note: Note }) {
-  if (!note) return null;
-  return <div role={note.ok ? 'status' : 'alert'} className={`mt-3 p-3 rounded-lg text-sm ${note.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{note.text}</div>;
+  return <LiveNote note={note} className="mt-3 p-3 rounded-lg text-sm" />;
 }
 
 /** A short, readable name for a browser from its user-agent string. */

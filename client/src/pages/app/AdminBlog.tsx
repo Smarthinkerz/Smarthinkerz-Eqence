@@ -7,6 +7,7 @@ import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
+import LiveNote from '../../components/LiveNote';
 
 export interface AdminPost {
   id: string; slug: string; status: 'draft' | 'published';
@@ -169,7 +170,7 @@ function EditBody() {
           {!isNew && <p className="text-xs text-gray-500">Status: {post.status}{post.status === 'published' && <> · <a href={`/blog/${post.slug}`} target="_blank" rel="noopener" className="text-[#C41E3A] hover:underline">view live ↗</a></>}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {msg && <span role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`}>{msg.text}</span>}
+          <LiveNote note={msg} inline className="text-sm" />
           <button className={btn} disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
           <button className="btn-primary text-sm px-4 py-2 disabled:opacity-50" disabled={!!busy} onClick={() => save('published')}>
             {post.status === 'published' ? 'Save and keep published' : 'Publish'}

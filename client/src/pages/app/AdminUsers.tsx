@@ -6,6 +6,7 @@ import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
 import { revealOnFocus } from '../../lib/revealOnFocus';
+import LiveNote from '../../components/LiveNote';
 
 interface Row {
   id: string; name: string; email: string; emailVerified: boolean; role: string; isSuperUser: boolean;
@@ -48,7 +49,7 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
         <input type="search" aria-label="Search users" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)}
           className="w-full sm:w-72 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
       </div>
-      {msg && <div role={msg.ok ? 'status' : 'alert'} className={`p-3 rounded-lg text-sm ${msg.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</div>}
+      <LiveNote note={msg} className="p-3 rounded-lg text-sm" />
       {loadError && <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} />}
       {rows === null ? (loadError ? null : <p className="text-gray-500">Loading…</p>) : (
         <div className="relative overflow-x-auto bg-white rounded-xl border border-gray-200" onFocus={revealOnFocus}>

@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { voiceForm, voicePayload, type Voice } from '../../lib/brandVoice';
 import AppShell from './AppShell';
+import LiveNote from '../../components/LiveNote';
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 
@@ -71,7 +72,7 @@ function Body() {
         <input className={inputClass} placeholder="e.g. The Example Store team" value={signature} onChange={(e) => setSignature(e.target.value)} maxLength={200} /></label>
       <div className="flex items-center gap-3">
         <button className="btn-primary text-sm px-4 py-2" disabled={busy}>Save</button>
-        {note && <span role={note.ok ? 'status' : 'alert'} className={`text-sm ${note.ok ? 'text-green-700' : 'text-red-700'}`}>{note.text}</span>}
+        <LiveNote note={note} inline className="text-sm" />
       </div>
     </form>
   );
