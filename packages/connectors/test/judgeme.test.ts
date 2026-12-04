@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import {
+  CONNECT_REFUSED, CONNECT_UNREACHABLE, JudgeMeError, JudgeMeInputError, connectErrorMessage,
   createJudgeMeConnector, normalizeShopDomain, reviewIdFromWebhook, verifyJudgeMeWebhook,
 } from '../src/judgeme';
 import type { ConnectionContext } from '../src/types';
@@ -115,4 +116,20 @@ test('normalizeShopDomain rejects non-hosts', () => {
   assert.equal(normalizeShopDomain('shop.myshopify.com'), 'shop.myshopify.com');
   assert.throws(() => normalizeShopDomain('not a domain'));
   assert.throws(() => normalizeShopDomain(''));
+});
+
+test('connectErrorMessage says what went wrong in words a store owner can act on', async () => {
+  assert.equal(connectErrorMessage(new JudgeMeError('Judge.me GET /shops/info returned 401: unauthorized', 401)), CONNECT_REFUSED);
+  assert.equal(connectErrorMessage(new JudgeMeError('Judge.me GET /shops/info returned 403: forbidden', 403)), CONNECT_REFUSED);
+  assert.equal(connectErrorMessage(new JudgeMeError('Judge.me GET /shops/info returned 404: {}', 404)), CONNECT_REFUSED);
+  assert.equal(connectErrorMessage(new JudgeMeError('Judge.me did not return shop info for these credentials', 0)), CONNECT_REFUSED);
+  assert.equal(connectErrorMessage(new JudgeMeError('Judge.me GET /shops/info returned 503: down', 503)), CONNECT_UNREACHABLE);
+  assert.equal(connectErrorMessage(new TypeError('fetch failed')), CONNECT_UNREACHABLE);
+  assert.throws(() => normalizeShopDomain('not a domain'), JudgeMeInputError);
+  const c = createJudgeMeConnector((async () => { throw new Error('must not be called'); }) );
+  const noToken = await c.connect({ shopDomain: 'shop.myshopify.com', apiToken: ' ' }).catch((e: unknown) => e);
+  assert.ok(noToken instanceof JudgeMeInputError);
+  assert.equal(connectErrorMessage(noToken), 'API token is required');
+  const badHost = await c.connect({ shopDomain: 'not a domain', apiToken: 't' }).catch((e: unknown) => e);
+  assert.equal(connectErrorMessage(badHost), 'shop domain is not a valid host name');
 });
