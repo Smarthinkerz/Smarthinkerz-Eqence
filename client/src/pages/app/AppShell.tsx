@@ -1,5 +1,5 @@
 // Signed-in area of Eqence. Redirects to /app/sign-in when there is no session.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import TwoFactorSetup from '../../components/TwoFactorSetup';
 import { api, auth, type Me } from '../../lib/api';
@@ -28,6 +28,13 @@ export function useMe() {
 export default function AppShell({ children, admin = false }: { children: (me: Me) => ReactNode; admin?: boolean }) {
   const { me, reload } = useMe();
   const [location, navigate] = useLocation();
+  // Turning on two-factor removes the setup form and its button, so focus moves to the page
+  // region (it stays mounted) instead of falling to the top of the document.
+  const main = useRef<HTMLElement>(null);
+  function setupDone() {
+    main.current?.focus();
+    reload();
+  }
 
   useEffect(() => {
     if (me === null) navigate(`/app/sign-in?next=${encodeURIComponent(location)}`);
@@ -62,11 +69,11 @@ export default function AppShell({ children, admin = false }: { children: (me: M
           })}
         </nav>
       </header>
-      <main id="main" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-6 outline-none">
+      <main ref={main} id="main" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-6 outline-none">
         {admin && !(me.user.role === 'admin' || me.user.isSuperUser)
           ? <p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-700">This area is for Eqence administrators.</p>
           : admin && !me.user.twoFactorEnabled
-            ? <TwoFactorSetup onDone={reload} />
+            ? <TwoFactorSetup onDone={setupDone} />
             : children(me)}
       </main>
     </div>
