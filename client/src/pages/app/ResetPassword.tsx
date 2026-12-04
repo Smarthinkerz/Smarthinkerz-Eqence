@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { auth } from '../../lib/api';
 import { errorText } from '../../lib/errors';
@@ -9,6 +9,13 @@ export default function ResetPassword() {
   const [password, setPassword] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [error, setError] = useState('');
+  const signInLink = useRef<HTMLAnchorElement>(null);
+
+  // The form (and the focused Save button) goes away on success; move focus to the next step
+  // so keyboard users do not land back at the top of the page.
+  useEffect(() => {
+    if (state === 'done') signInLink.current?.focus();
+  }, [state]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,8 +34,11 @@ export default function ResetPassword() {
       <div className="w-full max-w-md">
         <Link href="/" className="text-[#C41E3A] font-bold text-2xl">Eqence</Link>
         <h1 className="text-2xl font-bold text-gray-900 mt-6 mb-6">Choose a new password</h1>
+        <div role="status" className={state === 'done' ? 'text-gray-700' : 'sr-only'}>
+          {state === 'done' && <>Your password is changed. <Link ref={signInLink} href="/app/sign-in" className="text-[#C41E3A] hover:underline">Sign in</Link></>}
+        </div>
         {!token ? <p className="text-gray-600">This link is missing its token. Request a new reset email from the sign-in page.</p>
-          : state === 'done' ? <p className="text-gray-700">Your password is changed. <Link href="/app/sign-in" className="text-[#C41E3A] hover:underline">Sign in</Link></p>
+          : state === 'done' ? null
           : (
             <form onSubmit={submit} className="space-y-4">
               <LiveText text={state === 'error' && error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
