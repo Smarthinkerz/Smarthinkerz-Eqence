@@ -2,7 +2,7 @@
 // scan the QR code with an authenticator app (Google Authenticator, Microsoft
 // Authenticator, 1Password…), save the backup codes, then enter one code to switch it on.
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { LiveText } from './LiveNote';
 
@@ -16,6 +16,12 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Continue removes the password form, and focus with it, so focus moves to step 1.
+  const stepOne = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (setup) stepOne.current?.focus();
+  }, [setup]);
 
   useEffect(() => {
     if (setup) QRCode.toDataURL(setup.uri, { margin: 1, width: 220 }).then(setQr).catch(() => setQr(''));
@@ -62,7 +68,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
           <div className="flex flex-wrap gap-5 items-start">
             {qr ? <img src={qr} alt="QR code for your authenticator app" className="h-[220px] w-[220px] rounded border border-gray-200" /> : null}
             <div className="text-sm text-gray-700 space-y-2 min-w-0 flex-1">
-              <p><b>1.</b> Open your authenticator app and scan this code.</p>
+              <p ref={stepOne} tabIndex={-1} className="outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40"><b>1.</b> Open your authenticator app and scan this code.</p>
               <p>Can't scan? Add an account manually with this key:</p>
               <code className="block break-all rounded bg-gray-50 p-2 text-xs">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
             </div>
