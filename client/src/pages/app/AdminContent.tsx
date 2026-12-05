@@ -51,6 +51,9 @@ function Body() {
   const changed = useMemo(() => GROUPS.flatMap((g) => g.keys).filter((k) => (draft[`${k}|${lang}`] ?? '') !== (saved[`${k}|${lang}`] ?? '')), [draft, saved, lang]);
 
   async function save() {
+    // aria-disabled, not disabled: a disabled button drops keyboard focus (also when the
+    // last change is saved and the button turns into "No changes").
+    if (busy || changed.length === 0) return;
     setBusy(true); setMsg(null);
     try {
       const values = Object.fromEntries(changed.map((k) => [k, (draft[`${k}|${lang}`] ?? '').trim() || null]));
@@ -83,7 +86,7 @@ function Body() {
         </div>
         <div className="flex items-center gap-3">
           <LiveNote note={msg} inline className="text-sm" />
-          <button onClick={save} disabled={busy || changed.length === 0} className="btn-primary text-sm px-4 py-2 disabled:opacity-50">
+          <button onClick={save} aria-disabled={busy || changed.length === 0} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50">
             {busy ? 'Saving…' : changed.length ? `Save ${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes'}
           </button>
         </div>

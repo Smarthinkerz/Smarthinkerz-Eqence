@@ -21,6 +21,7 @@ export default function AdminLoginDialog({ className, label }: { className?: str
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError('');
     try {
       const r = await auth.signIn(email, password);
@@ -74,7 +75,7 @@ export default function AdminLoginDialog({ className, label }: { className?: str
             <label htmlFor="admin-password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
             <input id="admin-password" type="password" required autoComplete="current-password" className={input} value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <button type="submit" disabled={busy} className="w-full btn-primary disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button type="submit" aria-disabled={busy} className="w-full btn-primary aria-disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>)}
       </DialogContent>
     </Dialog>
