@@ -1,5 +1,8 @@
 # Eqence agent status
 
+## Current run
+Started 2026-12-05 08:36 Muscat (UTC+4). Status: IN PROGRESS.
+
 ## Last run
 Started 2026-12-05 02:36 Muscat (UTC+4), finished 2026-12-05 03:20 Muscat. Status: FINISHED.
 
