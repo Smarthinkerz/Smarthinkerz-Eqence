@@ -101,6 +101,7 @@ function EditBody() {
   const set = (k: keyof AdminPost, v: string) => setPost({ ...post, [k]: v });
 
   async function save(status?: 'draft' | 'published') {
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy('save'); setMsg(null);
     const body = {
       titleEn: post!.titleEn, titleAr: post!.titleAr, excerptEn: post!.excerptEn, excerptAr: post!.excerptAr,
@@ -120,6 +121,7 @@ function EditBody() {
   }
 
   async function upload(file: File) {
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy('upload'); setMsg(null);
     try {
       const fd = new FormData(); fd.append('file', file);
@@ -132,6 +134,7 @@ function EditBody() {
   }
 
   async function ai(action: string, text = '') {
+    if (busy) return null; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(action); setMsg(null);
     try {
       const r = await api<{ text: string }>('/api/v1/admin/blog-ai', { method: 'POST', body: { action, topic: topic || post!.titleEn, text, length } });
@@ -141,6 +144,7 @@ function EditBody() {
   }
 
   async function translateToArabic() {
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     const [t, x, b] = [post!.titleEn ?? '', post!.excerptEn ?? '', post!.bodyEn ?? ''];
     if (!t && !b) return setMsg({ ok: false, text: 'Write the English title and body first.' });
     setBusy('translate_ar'); setMsg(null);
@@ -159,7 +163,7 @@ function EditBody() {
     navigate('/app/admin/blog');
   }
 
-  const btn = 'px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50';
+  const btn = 'px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50 aria-disabled:opacity-50';
   return (
     <div className="space-y-5">
       <AdminTabs active="blog" />
@@ -171,11 +175,11 @@ function EditBody() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LiveNote note={msg} inline className="text-sm" />
-          <button className={btn} disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
-          <button className="btn-primary text-sm px-4 py-2 disabled:opacity-50" disabled={!!busy} onClick={() => save('published')}>
+          <button className={btn} aria-disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
+          <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50" aria-disabled={!!busy} onClick={() => save('published')}>
             {post.status === 'published' ? 'Save and keep published' : 'Publish'}
           </button>
-          {!isNew && post.status === 'published' && <button className={btn} disabled={!!busy} onClick={() => save('draft')}>Unpublish</button>}
+          {!isNew && post.status === 'published' && <button className={btn} aria-disabled={!!busy} onClick={() => save('draft')}>Unpublish</button>}
           {!isNew && <button className="px-3 py-1.5 rounded-md border border-red-200 text-sm text-red-700 hover:bg-red-50" onClick={remove}>Delete</button>}
         </div>
       </div>
@@ -191,7 +195,7 @@ function EditBody() {
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-900">العربية (Arabic, optional)</h2>
-              <button className={btn} disabled={!!busy} onClick={translateToArabic}>{busy === 'translate_ar' ? 'Translating…' : 'Translate from English with AI'}</button>
+              <button className={btn} aria-disabled={!!busy} onClick={translateToArabic}>{busy === 'translate_ar' ? 'Translating…' : 'Translate from English with AI'}</button>
             </div>
             <LiveText kind="status" className="text-sm text-gray-500"
               text={busy === 'translate_ar' && ((post.bodyEn ?? '').trim().split(/\s+/).length > 1000 ? 'Translating a long post. This can take two to three minutes; keep this page open.' : 'Translating. This can take up to a minute.')} />
@@ -205,7 +209,8 @@ function EditBody() {
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">Cover image</h2>
             {post.coverUrl && <img src={post.coverUrl} alt="" className="w-full rounded-lg" />}
-            <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload a cover image" disabled={!!busy}
+            <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload a cover image" aria-disabled={!!busy}
+              onClick={(e) => { if (busy) e.preventDefault(); }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} className="text-sm" />
             <p className="text-xs text-gray-500">PNG, JPEG or WebP, up to 4 MB. 1600×1000 works well.</p>
             {post.coverUrl && <button className="text-xs text-gray-500 hover:text-gray-800" onClick={() => set('coverUrl', '')}>Remove cover</button>}
@@ -221,23 +226,23 @@ function EditBody() {
             <h2 className="font-semibold text-gray-900">AI writing assistant</h2>
             <input aria-label="Topic for the AI draft" className={input} placeholder="Topic (defaults to the English title)" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={500} />
             <div className="flex flex-wrap gap-2">
-              <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('titles'); if (t) setAiOut(t); }}>Title ideas</button>
-              <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('outline'); if (t) setAiOut(t); }}>Outline</button>
+              <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('titles'); if (t) setAiOut(t); }}>Title ideas</button>
+              <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('outline'); if (t) setAiOut(t); }}>Outline</button>
               <span className="inline-flex items-center gap-1">
-                <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('full_post', aiOut); if (t) setAiOut(t); }}>Write full post</button>
-                <select aria-label="Post length" value={length} onChange={(e) => setLength(e.target.value as typeof length)} disabled={!!busy}
-                  className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm">
+                <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('full_post', aiOut); if (t) setAiOut(t); }}>Write full post</button>
+                <select aria-label="Post length" value={length} onChange={(e) => { if (!busy) setLength(e.target.value as typeof length); }} aria-disabled={!!busy}
+                  className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm aria-disabled:opacity-50">
                   <option value="short">Short, about 600 words</option>
                   <option value="medium">Medium, about 1,500 words</option>
                   <option value="long">Long, up to 3,500 words</option>
                 </select>
               </span>
-              <button className={btn} disabled={!!busy} onClick={async () => { const t = await ai('excerpt', post.bodyEn ?? ''); if (t) setPost({ ...post, excerptEn: t }); }}>Write excerpt</button>
-              <button className={btn} disabled={!!busy} onClick={async () => {
+              <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('excerpt', post.bodyEn ?? ''); if (t) setPost({ ...post, excerptEn: t }); }}>Write excerpt</button>
+              <button className={btn} aria-disabled={!!busy} onClick={async () => {
                 const t = await ai('seo', post.bodyEn ?? ''); if (!t) return;
                 setPost({ ...post, metaTitle: t.match(/META TITLE:\s*(.+)/)?.[1]?.trim().slice(0, 70) ?? post.metaTitle, metaDescription: t.match(/META DESCRIPTION:\s*(.+)/)?.[1]?.trim().slice(0, 170) ?? post.metaDescription });
               }}>SEO fields</button>
-              <button className={btn} disabled={!!busy || !(post.bodyEn ?? '').trim()} onClick={async () => { const t = await ai('improve', post.bodyEn ?? ''); if (t) setAiOut(t); }}>Improve body</button>
+              <button className={btn} disabled={!(post.bodyEn ?? '').trim()} aria-disabled={!!busy} onClick={async () => { const t = await ai('improve', post.bodyEn ?? ''); if (t) setAiOut(t); }}>Improve body</button>
             </div>
             <LiveText kind="status" className="text-sm text-gray-500"
               text={!!busy && !['save', 'upload', 'translate_ar'].includes(busy) && (busy === 'full_post' ? (length === 'long' ? 'Writing a long post. This can take two to three minutes; keep this page open.' : length === 'medium' ? 'Writing. This can take up to a minute.' : 'Writing…') : 'Working…')} />
