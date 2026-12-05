@@ -155,7 +155,9 @@ function EditBody() {
 
   async function remove() {
     if (!post!.id || !confirm('Delete this post permanently?')) return;
-    await api(`/api/v1/admin/blog/${post!.id}`, { method: 'DELETE' });
+    setMsg(null);
+    try { await api(`/api/v1/admin/blog/${post!.id}`, { method: 'DELETE' }); }
+    catch (e) { setMsg({ ok: false, text: errorText(e, 'Could not delete the post.') }); return; }
     navigate('/app/admin/blog');
   }
 
