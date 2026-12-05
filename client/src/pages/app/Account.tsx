@@ -1,6 +1,6 @@
 // Account: where you are signed in, change password, export your data, delete the
 // account, and (super user only) view the product as a plan.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, API_URL, type Me, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
@@ -199,6 +199,14 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // Opening the form removes its button and Cancel removes the form, so focus moves to the
+  // password field on open and back to "Delete my account…" on Cancel, never to the page body.
+  const opener = useRef<HTMLButtonElement>(null);
+  const reopenFocus = useRef(false);
+  useEffect(() => {
+    if (!open && reopenFocus.current) { reopenFocus.current = false; opener.current?.focus(); }
+  }, [open]);
+  function cancel() { reopenFocus.current = true; setOpen(false); setNote(null); }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setNote(null);
@@ -214,11 +222,11 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
     <section className={`${card} border-red-200`}>
       <h2 className="font-semibold text-red-800">Delete account</h2>
       <p className="text-sm text-gray-600 mt-1">Permanently removes your account, your workspace, imported reviews, replies and the stored connection to your store. This cannot be undone, and it does not refund a plan already paid for. Export your data first if you want a copy.</p>
-      {!open ? <button className={`${btn} mt-3 text-red-700 border-red-200`} onClick={() => setOpen(true)}>Delete my account…</button> : (
+      {!open ? <button ref={opener} className={`${btn} mt-3 text-red-700 border-red-200`} onClick={() => setOpen(true)}>Delete my account…</button> : (
         <form onSubmit={submit} className="mt-3 grid gap-3 sm:max-w-sm">
           <div>
             <label htmlFor="del-pw" className="block text-xs font-medium text-gray-700 mb-1">Your password</label>
-            <input id="del-pw" type="password" autoComplete="current-password" required className={input} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input id="del-pw" autoFocus type="password" autoComplete="current-password" required className={input} value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <div>
             <label htmlFor="del-ok" className="block text-xs font-medium text-gray-700 mb-1">Type DELETE to confirm</label>
@@ -226,7 +234,7 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
           </div>
           <div className="flex gap-2">
             <button className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm disabled:opacity-50" disabled={busy || confirmText !== 'DELETE'}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
-            <button type="button" className={btn} onClick={() => setOpen(false)}>Cancel</button>
+            <button type="button" className={btn} onClick={cancel}>Cancel</button>
           </div>
           <Notice note={note} />
         </form>
