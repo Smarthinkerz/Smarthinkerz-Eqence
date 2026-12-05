@@ -109,6 +109,7 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     let saved = false;
     try {
@@ -192,7 +193,7 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
             <input className={`${input} mt-1`} placeholder="+968 9123 4567" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </label>
           <div className="flex items-center gap-3">
-            <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+            <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
             <LiveNote note={note} inline className="text-sm" />
           </div>
         </form>

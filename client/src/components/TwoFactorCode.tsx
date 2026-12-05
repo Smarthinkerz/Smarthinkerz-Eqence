@@ -13,6 +13,7 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError('');
     try {
       await api(backup ? '/api/auth/two-factor/verify-backup-code' : '/api/auth/two-factor/verify-totp', { method: 'POST', body: { code: code.trim().replace(/\s/g, '') } });
@@ -30,7 +31,7 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
       </label>
       <input id="tfa-step-code" autoFocus required inputMode={backup ? 'text' : 'numeric'} autoComplete="one-time-code"
         className={`${input} ${backup ? '' : 'tracking-widest text-center'}`} maxLength={backup ? 40 : 7} value={code} onChange={(e) => setCode(e.target.value)} />
-      <button type="submit" disabled={busy} className="w-full btn-primary disabled:opacity-60">{busy ? 'Checking…' : 'Verify'}</button>
+      <button type="submit" aria-disabled={busy} className="w-full btn-primary aria-disabled:opacity-60">{busy ? 'Checking…' : 'Verify'}</button>
       <button type="button" className="text-sm text-[#C41E3A] hover:underline" onClick={() => { setBackup(!backup); setCode(''); setError(''); }}>
         {backup ? 'Use the authenticator code instead' : 'Lost your phone? Use a backup code'}
       </button>

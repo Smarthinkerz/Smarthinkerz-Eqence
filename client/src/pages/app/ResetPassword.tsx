@@ -19,6 +19,7 @@ export default function ResetPassword() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (state === 'busy') return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setState('busy');
     try {
       await auth.resetPassword(token, password);
@@ -45,7 +46,7 @@ export default function ResetPassword() {
               <input type="password" aria-label="New password" minLength={10} required autoComplete="new-password"
                 value={password} onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
-              <button className="w-full btn-primary disabled:opacity-60" disabled={state === 'busy'}>Save password</button>
+              <button className="w-full btn-primary aria-disabled:opacity-60" aria-disabled={state === 'busy'}>Save password</button>
             </form>
           )}
       </div>

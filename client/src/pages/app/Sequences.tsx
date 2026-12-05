@@ -61,6 +61,7 @@ function Body() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft) return;
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       const { id, ...body } = draft;
@@ -154,7 +155,7 @@ function Body() {
             </div>
             <div className="flex gap-2">
               <button type="button" className={btn} onClick={closeDraft}>Cancel</button>
-              <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Saving…' : 'Save sequence'}</button>
+              <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Saving…' : 'Save sequence'}</button>
             </div>
           </div>
         </form>

@@ -52,6 +52,7 @@ function Body() {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       await api('/api/v1/comments', { method: 'POST', body: form });
@@ -102,7 +103,7 @@ function Body() {
             <textarea dir="auto" className={`${input} mt-1`} rows={3} required maxLength={2000} placeholder="How much is this? Can you deliver to Sohar?" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
           </label>
           <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
-            <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
+            <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
             <LiveNote note={note} inline className="text-sm" />
           </div>
         </form>

@@ -29,6 +29,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError('');
     try {
       const r = await api<{ totpURI: string; backupCodes: string[] }>('/api/auth/two-factor/enable', { method: 'POST', body: { password } });
@@ -41,6 +42,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError('');
     try {
       await api('/api/auth/two-factor/verify-totp', { method: 'POST', body: { code: code.replace(/\s/g, '') } });
@@ -61,7 +63,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
         <form onSubmit={start} className="space-y-3">
           <label htmlFor="tfa-pw" className="block text-sm font-medium text-gray-700">Confirm your password</label>
           <input id="tfa-pw" type="password" autoComplete="current-password" required className={input} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
+          <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
         </form>
       ) : (
         <>
@@ -81,7 +83,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
           <form onSubmit={confirm} className="space-y-2">
             <label htmlFor="tfa-code" className="block text-sm text-gray-700"><b>3.</b> Enter the 6-digit code from the app</label>
             <input id="tfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required className={`${input} max-w-[10rem] tracking-widest text-center`} value={code} onChange={(e) => setCode(e.target.value)} />
-            <div><button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy || !saved}>{busy ? 'Checking…' : 'Turn on two-factor'}</button></div>
+            <div><button className="btn-primary text-sm px-4 py-2 disabled:opacity-60 aria-disabled:opacity-60" disabled={!saved} aria-disabled={busy}>{busy ? 'Checking…' : 'Turn on two-factor'}</button></div>
           </form>
         </>
       )}
