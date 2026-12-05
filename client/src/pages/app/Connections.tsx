@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type ConnectionRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import AppShell from './AppShell';
 import LiveNote from '../../components/LiveNote';
+import { connectionStatusText } from '../../lib/connectionStatus';
+import { focusFirst } from '../../lib/focus';
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 
@@ -18,6 +20,7 @@ function ConnectionsBody() {
   const [apiToken, setApiToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
 
   const load = () => api<{ connections: ConnectionRow[] }>('/api/v1/connections').then((r) => { setRows(r.connections); setLoadError(null); });
   const firstLoad = () => {
@@ -39,7 +42,10 @@ function ConnectionsBody() {
     setMessage(null);
     try {
       await api(`/api/v1/connections/${id}`, { method: 'DELETE' });
-      await load();
+      setMessage({ kind: 'ok', text: 'Store disconnected. Eqence no longer reads its reviews.' });
+      // The row's buttons are gone now; keep keyboard focus on that row (or the list heading).
+      await load().catch(() => {});
+      focusFirst(document.getElementById(`conn-${id}`), listHeading.current);
     } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not disconnect this store.') }); }
   }
 
@@ -79,7 +85,7 @@ function ConnectionsBody() {
       </section>
 
       <section className="bg-white rounded-xl border border-gray-200">
-        <h2 className="px-5 pt-4 font-semibold text-gray-900">Connected sources</h2>
+        <h2 ref={listHeading} tabIndex={-1} className="mx-5 mt-4 font-semibold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Connected sources</h2>
         {rows === null ? (
           loadError
             ? <div role="alert" className="mx-5 my-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
@@ -89,19 +95,19 @@ function ConnectionsBody() {
         ) : rows.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">Nothing connected yet.</p> : (
           <ul className="divide-y divide-gray-100">
             {rows.map((c) => (
-              <li key={c.id} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between text-sm">
+              <li key={c.id} id={`conn-${c.id}`} tabIndex={-1} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C41E3A]/40">
                 <div>
                   <div className="font-medium text-gray-900">Judge.me · {c.externalAccount}</div>
                   <div className="text-gray-500">
-                    {c.status === 'active' ? 'Active' : c.status === 'error' ? `Error: ${c.error}` : c.status}
+                    {connectionStatusText(c.status, c.error)}
                     {c.lastSyncAt && ` · last synced ${new Date(c.lastSyncAt).toLocaleString()}`}
                   </div>
                 </div>
                 {c.status !== 'revoked' && (
                   <div className="flex gap-2">
-                    <button className="px-3 py-1.5 rounded-md border border-gray-200 hover:border-gray-300"
+                    <button type="button" aria-label={`Sync now, ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-gray-200 hover:border-gray-300"
                       onClick={() => syncNow(c.id)}>Sync now</button>
-                    <button className="px-3 py-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
+                    <button type="button" aria-label={`Disconnect ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
                       onClick={() => disconnect(c.id)}>Disconnect</button>
                   </div>
                 )}
