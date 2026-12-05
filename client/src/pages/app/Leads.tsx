@@ -31,19 +31,26 @@ export function ScoreBadge({ score, hot = 70 }: { score: number | null; hot?: nu
   return <span className={`inline-block min-w-[2.25rem] text-center px-2 py-0.5 rounded border text-xs font-semibold ${cls}`}>{score}</span>;
 }
 
-export function StageSelect({ id, stage, stages, onSaved }: { id: string; stage: string; stages: string[]; onSaved: () => void }) {
+export function StageSelect({ id, stage, stages, onSaved, name }: { id: string; stage: string; stages: string[]; onSaved: () => void; name?: string }) {
   const [busy, setBusy] = useState(false);
+  // A failed save used to be silent: the select snapped back and nothing said why.
+  const [error, setError] = useState('');
   return (
-    <select aria-label="Stage" aria-disabled={busy} value={stage}
-      className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none"
-      onChange={async (e) => {
-        if (busy) return; // aria-disabled, not disabled: a disabled select drops keyboard focus
-        setBusy(true);
-        try { await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: { stage: e.target.value } }); onSaved(); }
-        finally { setBusy(false); }
-      }}>
-      {stages.map((s) => <option key={s} value={s}>{stageLabel[s] ?? s}</option>)}
-    </select>
+    <span className="inline-flex flex-col gap-1">
+      <select aria-label={name ? `Stage, ${name}` : 'Stage'} aria-disabled={busy} value={stage}
+        className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none"
+        onChange={async (e) => {
+          if (busy) return; // aria-disabled, not disabled: a disabled select drops keyboard focus
+          setBusy(true); setError('');
+          try { await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: { stage: e.target.value } }); }
+          catch (err) { setError(errorText(err, 'Could not change the stage.')); return; }
+          finally { setBusy(false); }
+          onSaved();
+        }}>
+        {stages.map((s) => <option key={s} value={s}>{stageLabel[s] ?? s}</option>)}
+      </select>
+      <LiveText text={error} inline className="text-xs text-red-700" />
+    </span>
   );
 }
 
@@ -123,7 +130,7 @@ function Body() {
                   <td className="px-4 py-2 text-xs">{l.source ? sourceLabel[l.source] ?? l.source : '-'}</td>
                   <td className="px-4 py-2"><ScoreBadge score={l.leadScore} hot={data.hotScore} /></td>
                   <td className="px-4 py-2 text-xs">{l.topIntent ? intentLabel[l.topIntent] ?? l.topIntent : '-'}</td>
-                  <td className="px-4 py-2"><StageSelect id={l.id} stage={l.stage} stages={data.stages} onSaved={load} /></td>
+                  <td className="px-4 py-2"><StageSelect id={l.id} name={l.displayName ?? 'Unnamed'} stage={l.stage} stages={data.stages} onSaved={load} /></td>
                   <td className="px-4 py-2 text-xs text-gray-500 whitespace-nowrap">{ago(l.lastActivity)}</td>
                   <td className="px-4 py-2 text-right"><Link href={`/app/customers?c=${l.id}`} className="text-xs text-[#C41E3A] hover:underline">Open</Link></td>
                 </tr>
