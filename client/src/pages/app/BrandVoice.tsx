@@ -36,6 +36,7 @@ function Body() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       const { brandVoice } = await api<{ brandVoice: Voice }>('/api/v1/brand-voice', {
@@ -71,7 +72,7 @@ function Body() {
       <label className="block text-sm"><span className="font-medium text-gray-700">Signature</span>
         <input className={inputClass} placeholder="e.g. The Example Store team" value={signature} onChange={(e) => setSignature(e.target.value)} maxLength={200} /></label>
       <div className="flex items-center gap-3">
-        <button className="btn-primary text-sm px-4 py-2" disabled={busy}>Save</button>
+        <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         <LiveNote note={note} inline className="text-sm" />
       </div>
     </form>

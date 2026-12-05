@@ -51,6 +51,7 @@ function ConnectionsBody() {
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setMessage(null);
     try {
       await api('/api/v1/connections/judgeme', { method: 'POST', body: { shopDomain, apiToken } });
@@ -80,7 +81,7 @@ function ConnectionsBody() {
             <label htmlFor="tok" className="block text-xs font-medium text-gray-700 mb-1">Judge.me private API token</label>
             <input id="tok" type="password" autoComplete="off" className={inputClass} required value={apiToken} onChange={(e) => setApiToken(e.target.value)} />
           </div>
-          <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button>
+          <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Checking…' : 'Connect'}</button>
         </form>
       </section>
 

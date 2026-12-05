@@ -34,6 +34,7 @@ export default function SignIn() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError(''); setNotice('');
     try {
       if (mode === 'in') {
@@ -86,7 +87,7 @@ export default function SignIn() {
               {mode === 'up' && <p className="text-xs text-gray-500 mt-1">At least 10 characters.</p>}
             </div>
           )}
-          <button type="submit" disabled={busy} className="w-full btn-primary disabled:opacity-60">
+          <button type="submit" aria-disabled={busy} className="w-full btn-primary aria-disabled:opacity-60">
             {busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send reset link'}
           </button>
         </form>)}

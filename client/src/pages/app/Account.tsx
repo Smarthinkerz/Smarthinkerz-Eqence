@@ -139,6 +139,7 @@ function ChangePassword() {
   const [note, setNote] = useState<Note>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next, revokeOtherSessions: true } });
@@ -160,7 +161,7 @@ function ChangePassword() {
           <label htmlFor="pw-new" className="block text-xs font-medium text-gray-700 mb-1">New password (10 characters or more)</label>
           <input id="pw-new" type="password" autoComplete="new-password" required minLength={10} className={input} value={next} onChange={(e) => setNext(e.target.value)} />
         </div>
-        <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60" disabled={busy}>{busy ? 'Saving…' : 'Change'}</button>
+        <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-60" aria-disabled={busy}>{busy ? 'Saving…' : 'Change'}</button>
       </form>
       <Notice note={note} />
     </section>
@@ -171,6 +172,7 @@ function ExportData() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   async function download() {
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       const res = await fetch(`${API_URL}/api/v1/me/export`, { credentials: 'include' });
@@ -187,7 +189,7 @@ function ExportData() {
     <section className={card}>
       <h2 className="font-semibold text-gray-900">Export your data</h2>
       <p className="text-sm text-gray-600 mt-1">Downloads one file with your account details, workspace, connected sources, reviews, replies, brand voice and usage. Store passwords and API tokens are never included.</p>
-      <button className={`${btn} mt-3`} disabled={busy} onClick={download}>{busy ? 'Preparing…' : 'Download my data'}</button>
+      <button className={`${btn} mt-3 aria-disabled:opacity-50`} aria-disabled={busy} onClick={download}>{busy ? 'Preparing…' : 'Download my data'}</button>
       <Notice note={note} />
     </section>
   );
@@ -201,6 +203,7 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
   const [note, setNote] = useState<Note>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     try {
       await api('/api/v1/me/delete', { method: 'POST', body: { password, confirm: confirmText } });
@@ -225,7 +228,7 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
             <input id="del-ok" required className={input} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
           </div>
           <div className="flex gap-2">
-            <button className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm disabled:opacity-50" disabled={busy || confirmText !== 'DELETE'}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
+            <button className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm disabled:opacity-50 aria-disabled:opacity-50" disabled={confirmText !== 'DELETE'} aria-disabled={busy}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
             <button type="button" className={btn} onClick={() => setOpen(false)}>Cancel</button>
           </div>
           <Notice note={note} />
