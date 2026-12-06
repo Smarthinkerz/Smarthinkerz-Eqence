@@ -14,8 +14,7 @@ const { LiveText } = await import('../client/src/components/LiveNote');
 const { createElement } = React;
 
 const src = join(import.meta.dirname, '..', 'client', 'src');
-// Billing is the checkout page; changes there wait for the owner's go (see AGENT_STATUS.md).
-const skip = new Set(['components/ui', 'pages/app/Billing.tsx']);
+const skip = new Set(['components/ui']);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
