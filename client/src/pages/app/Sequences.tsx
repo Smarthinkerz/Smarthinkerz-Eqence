@@ -83,6 +83,12 @@ function Body() {
     reload();
   }
 
+  const atMax = !!draft && !!data && draft.steps.length >= data.maxSteps;
+  const addStep = () => {
+    if (!draft || atMax) return;
+    setDraft({ ...draft, steps: [...draft.steps, { delayMinutes: 60, body: '' }] });
+    setFocusTarget({ kind: 'step', index: draft.steps.length });
+  };
   const setStep = (i: number, patch: Partial<Step>) => draft && setDraft({ ...draft, steps: draft.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
   if (!data) {
@@ -148,9 +154,10 @@ function Body() {
               </li>
             ))}
           </ol>
+          {atMax && <p id="sq-max" className="text-xs text-gray-600">A sequence can have up to {data.maxSteps} messages.</p>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-4">
-              <button type="button" className={btn} disabled={draft.steps.length >= data.maxSteps} onClick={() => setDraft({ ...draft, steps: [...draft.steps, { delayMinutes: 60, body: '' }] })}>Add message</button>
+              <button type="button" className={`${btn} aria-disabled:opacity-60`} aria-disabled={atMax} aria-describedby={atMax ? 'sq-max' : undefined} onClick={addStep}>Add message</button>
               <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} /> Active</label>
             </div>
             <div className="flex gap-2">
