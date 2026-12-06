@@ -8,6 +8,8 @@ import { AdminTabs } from './AdminBlog';
 import { revealOnFocus } from '../../lib/revealOnFocus';
 import LiveNote from '../../components/LiveNote';
 
+const PAGE_SIZE = 50; // matches the limit in apps/api/src/adminUsers.ts
+
 interface Row {
   id: string; name: string; email: string; emailVerified: boolean; role: string; isSuperUser: boolean;
   twoFactorEnabled: boolean; disabled: boolean; migratedFromC2c: boolean; createdAt: string;
@@ -22,31 +24,40 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
+  // The API returns 50 accounts per page; without paging, accounts past the first 50 were unreachable.
+  const [page, setPage] = useState(1);
+  const [shownPage, setShownPage] = useState(1); // the page the rows on screen belong to
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [loadError, setLoadError] = useState<string | null>(null);
-  const load = useCallback(() => api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}`)
-    .then((r) => { setRows(r.users); setTotal(r.total); setLoadError(null); })
-    .catch((err) => setLoadError(errorText(err, 'Could not load users.'))), [q]);
+  const load = useCallback(() => api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}&page=${page}`)
+    .then((r) => {
+      // A page that emptied (accounts removed elsewhere) goes back to the first page.
+      if (!r.users.length && page > 1) { setPage(1); return; }
+      setRows(r.users); setTotal(r.total); setShownPage(page); setLoadError(null);
+    })
+    .catch((err) => setLoadError(errorText(err, 'Could not load users.'))), [q, page]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
-  async function change(u: Row, body: { role?: string; disabled?: boolean }, what: string) {
-    if (!confirm(`${what} ${u.email}?`)) return;
+  async function change(u: Row, body: { role?: string; disabled?: boolean }, question: string, done: string) {
+    if (!confirm(`${question}\n\n${u.email}`)) return;
     setMsg(null);
     try {
       await api(`/api/v1/admin/users/${u.id}`, { method: 'PATCH', body });
-      setMsg({ ok: true, text: `${what}: ${u.email}` });
+      setMsg({ ok: true, text: `${u.email} ${done}` });
     } catch (e) { setMsg({ ok: false, text: errorText(e, 'Change failed') }); return; }
     await load();
   }
 
-  const btn = 'px-2.5 py-1 rounded-md border border-gray-200 text-xs hover:border-gray-300';
+  const btn = 'px-2.5 py-1 rounded-md border border-gray-200 text-xs hover:border-gray-300 aria-disabled:opacity-50';
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const first = (shownPage - 1) * PAGE_SIZE + 1;
   return (
     <div className="space-y-5">
       <AdminTabs active="users" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-bold text-gray-900">Users {rows && <span className="text-sm font-normal text-gray-500">({total})</span>}</h1>
-        <input type="search" aria-label="Search users" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)}
+        <input type="search" aria-label="Search users" placeholder="Search name or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }}
           className="w-full sm:w-72 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
       </div>
       <LiveNote note={msg} className="p-3 rounded-lg text-sm" />
@@ -74,11 +85,11 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
                       {locked ? <span className="text-xs text-gray-500">{u.id === myId ? 'you' : 'super user'}</span> : (
                         <div className="flex justify-end gap-2">
                           {!u.isSuperUser && (u.role === 'admin'
-                            ? <button className={btn} onClick={() => change(u, { role: 'user' }, 'Remove admin role from')}>Make user</button>
-                            : <button className={btn} onClick={() => change(u, { role: 'admin' }, 'Make admin')}>Make admin</button>)}
+                            ? <button className={btn} onClick={() => change(u, { role: 'user' }, 'Remove the admin role from this account?', 'is now a regular user.')}>Make user</button>
+                            : <button className={btn} onClick={() => change(u, { role: 'admin' }, 'Make this account an admin?', 'is now an admin.')}>Make admin</button>)}
                           {u.disabled
-                            ? <button className={btn} onClick={() => change(u, { disabled: false }, 'Re-enable')}>Re-enable</button>
-                            : <button className={`${btn} text-red-700 border-red-200`} onClick={() => change(u, { disabled: true }, 'Disable and sign out')}>Disable</button>}
+                            ? <button className={btn} onClick={() => change(u, { disabled: false }, 'Let this account sign in again?', 'can sign in again.')}>Re-enable</button>
+                            : <button className={`${btn} text-red-700 border-red-200`} onClick={() => change(u, { disabled: true }, 'Disable this account and sign it out everywhere?', 'is disabled and signed out.')}>Disable</button>}
                         </div>
                       )}
                     </td>
@@ -88,6 +99,16 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
             </tbody>
           </table>
         </div>
+      )}
+      {rows && pages > 1 && (
+        <nav aria-label="User pages" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-gray-600">Showing {first} to {first + rows.length - 1} of {total}</span>
+          <div className="flex items-center gap-2">
+            <button className={btn} aria-disabled={page <= 1} onClick={() => { if (page > 1) setPage(page - 1); }}>Previous</button>
+            <span className="text-gray-600">Page {page} of {pages}</span>
+            <button className={btn} aria-disabled={page >= pages} onClick={() => { if (page < pages) setPage(page + 1); }}>Next</button>
+          </div>
+        </nav>
       )}
     </div>
   );
