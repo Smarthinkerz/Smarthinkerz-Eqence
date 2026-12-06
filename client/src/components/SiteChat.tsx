@@ -48,6 +48,9 @@ export default function SiteChat() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The newest answer, for screen readers. The message list is not a live region, so a
+  // visitor's own question and the "Writing…" line are not read out; only the answer is.
+  const [said, setSaid] = useState('');
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -78,10 +81,14 @@ export default function SiteChat() {
     const question = q.trim().slice(0, 600);
     if (!question || busy) return;
     const next: Msg[] = [...msgs, { role: 'user', content: question }];
-    setMsgs(next); setText(''); setBusy(true); setError('');
+    setMsgs(next); setText(''); setBusy(true); setError(''); setSaid('');
+    // A suggested question unmounts its own button, and Send has nothing to send once the
+    // field is cleared: keep keyboard focus in the field for the next question.
+    input.current?.focus();
     try {
       const r = await api<{ reply: string }>('/api/chat', { method: 'POST', body: { messages: next.slice(-10) } });
       setMsgs([...next, { role: 'assistant', content: r.reply }]);
+      setSaid(r.reply);
     } catch (e) {
       setError(localizedErrorText(e, language, c));
     } finally { setBusy(false); }
@@ -110,7 +117,7 @@ export default function SiteChat() {
         </button>
       </div>
 
-      <div ref={list} className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4 text-sm" aria-live="polite">
+      <div ref={list} className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4 text-sm">
         <div className="max-w-[85%] rounded-2xl rounded-ss-sm bg-white px-3 py-2 text-gray-800 shadow-sm">{c.hello}</div>
         {msgs.length === 0 && (
           <div className="flex flex-wrap gap-2">
@@ -127,6 +134,7 @@ export default function SiteChat() {
         ))}
         {busy && <div className="max-w-[85%] rounded-2xl rounded-ss-sm bg-white px-3 py-2 text-gray-500 shadow-sm">{c.thinking}</div>}
         <LiveText text={error} className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" />
+        <LiveText text={said} kind="status" className="sr-only" />
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="border-t border-gray-200 bg-white p-3">
@@ -134,7 +142,7 @@ export default function SiteChat() {
           <label htmlFor="site-chat-input" className="sr-only">{c.placeholder}</label>
           <input id="site-chat-input" ref={input} dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder={c.placeholder}
             className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20" />
-          <button className="rounded-lg bg-[#C41E3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !text.trim()}>{c.send}</button>
+          <button className="rounded-lg bg-[#C41E3A] px-4 py-2 text-sm font-semibold text-white aria-disabled:opacity-50" aria-disabled={busy || !text.trim()}>{c.send}</button>
         </div>
         <p className="mt-2 text-[11px] leading-snug text-gray-500">{c.note}</p>
       </form>
