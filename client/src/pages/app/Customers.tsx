@@ -1,7 +1,7 @@
 // Customers (CRM): one record per person per platform, built from their real reviews,
 // comments and messages. The merchant adds what only they know: stage, notes, tags and
 // contact details. Opening a customer shows their whole history with the replies sent.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { api } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
@@ -11,6 +11,7 @@ import { channelLabel, sourceLabel } from './Inbox';
 import { ago, intentLabel, ScoreBadge, stageLabel, StageSelect, type CustomerRow } from './Leads';
 import { revealOnFocus } from '../../lib/revealOnFocus';
 import LiveNote from '../../components/LiveNote';
+import { focusFirst } from '../../lib/focus';
 
 interface TimelineItem {
   id: string; source: string; channelType: string; subject: string | null; title: string | null; body: string; rating: number | null;
@@ -32,17 +33,28 @@ function Body() {
   const [stage, setStage] = useState('');
   const [data, setData] = useState<{ customers: CustomerRow[]; total: number; stages: string[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Opening a customer replaces the list, and "All customers" replaces the detail, so the
+  // pressed control is gone each time. Going back returns focus to that customer's name in
+  // the list (or the list heading), instead of the page body.
+  const returnTo = useRef<string | null>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (openId || !returnTo.current) return;
+    const id = returnTo.current;
+    returnTo.current = null;
+    focusFirst(document.getElementById(`cust-${id}`), listHeading.current);
+  }, [openId]);
 
   const load = useCallback(() => api<{ customers: CustomerRow[]; total: number; stages: string[] }>(`/api/v1/customers?q=${encodeURIComponent(q)}&stage=${stage}`)
     .then((d) => { setData(d); setLoadError(null); })
     .catch((err) => setLoadError(errorText(err, 'Could not load your customers.'))), [q, stage]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
-  if (openId) return <Detail id={openId} stages={data?.stages ?? ['new', 'contacted', 'qualified', 'won', 'lost']} onBack={() => { navigate('/app/customers'); load(); }} />;
+  if (openId) return <Detail id={openId} stages={data?.stages ?? ['new', 'contacted', 'qualified', 'won', 'lost']} onBack={() => { returnTo.current = openId; navigate('/app/customers'); load(); }} />;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold text-gray-900">Customers {data && <span className="text-sm font-normal text-gray-500">({data.total})</span>}</h1>
+        <h1 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Customers {data && <span className="text-sm font-normal text-gray-500">({data.total})</span>}</h1>
         <div className="flex flex-wrap gap-2">
           <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm">
             <option value="">All stages</option>
@@ -68,7 +80,7 @@ function Body() {
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <span aria-hidden className={`h-2 w-2 rounded-full ${sentimentDot[c.lastSentiment ?? ''] ?? 'bg-gray-200'}`} title={c.lastSentiment ? `Last message: ${c.lastSentiment}` : ''} />
-                      <button className="font-medium text-gray-900 hover:text-[#C41E3A] text-start" dir="auto" onClick={(e) => { e.stopPropagation(); navigate(`/app/customers?c=${c.id}`); }}>{c.displayName ?? 'Unnamed'}</button>
+                      <button id={`cust-${c.id}`} className="font-medium text-gray-900 hover:text-[#C41E3A] text-start" dir="auto" onClick={(e) => { e.stopPropagation(); navigate(`/app/customers?c=${c.id}`); }}>{c.displayName ?? 'Unnamed'}</button>
                     </div>
                     {(c.email || c.tags.length > 0) && <div className="ms-4 text-xs text-gray-500">{[c.email, c.tags.join(', ')].filter(Boolean).join(' · ')}</div>}
                   </td>
@@ -95,6 +107,15 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Focus the customer's name once, when the detail first appears (the button or link that
+  // opened it is gone). Reloads after a save leave focus where it is.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!data || focused.current) return;
+    focused.current = true;
+    focusFirst(heading.current);
+  }, [data]);
 
   const load = useCallback(() => api<{ customer: CustomerRow; timeline: TimelineItem[] }>(`/api/v1/customers/${id}`).then((d) => {
     setData(d);
@@ -135,7 +156,7 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
         <div className="space-y-4">
           <section className="bg-white rounded-xl border border-gray-200 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-xl font-bold text-gray-900" dir="auto">{c.displayName ?? 'Unnamed'}</h1>
+              <h1 ref={heading} tabIndex={-1} className="text-xl font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40" dir="auto">{c.displayName ?? 'Unnamed'}</h1>
               <StageSelect id={c.id} stage={c.stage} stages={stages} onSaved={load} />
             </div>
             <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">

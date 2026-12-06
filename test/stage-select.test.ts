@@ -16,8 +16,8 @@ test('a failed stage save is shown in an alert region that stays mounted', () =>
 });
 
 test('the list reloads only after a successful save', () => {
-  assert.ok(select.indexOf('finally { setBusy(false); }') < select.indexOf('onSaved();'));
-  assert.doesNotMatch(select, /\}\); onSaved\(\); \}/);
+  assert.ok(select.indexOf('finally { setBusy(false); }') < select.indexOf('onSaved(next);'));
+  assert.doesNotMatch(select, /\}\); onSaved\(next\); \}/);
 });
 
 test('each Leads row names its customer in the select label', () => {
