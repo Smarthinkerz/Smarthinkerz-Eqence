@@ -1,6 +1,6 @@
 // Leads: customers whose reviews, comments or messages show intent to buy. The score is
 // the AI's reading of their strongest message (0 to 100); the stage is set by the merchant.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
@@ -9,6 +9,7 @@ import { LiveText } from '../../components/LiveNote';
 import AppShell from './AppShell';
 import { sourceLabel } from './Inbox';
 import { revealOnFocus } from '../../lib/revealOnFocus';
+import { focusFirst, focusLost } from '../../lib/focus';
 
 export interface CustomerRow {
   id: string; displayName: string | null; stage: string; tags: string[]; email: string | null; phone: string | null; notes: string | null;
@@ -31,7 +32,7 @@ export function ScoreBadge({ score, hot = 70 }: { score: number | null; hot?: nu
   return <span className={`inline-block min-w-[2.25rem] text-center px-2 py-0.5 rounded border text-xs font-semibold ${cls}`}>{score}</span>;
 }
 
-export function StageSelect({ id, stage, stages, onSaved, name }: { id: string; stage: string; stages: string[]; onSaved: () => void; name?: string }) {
+export function StageSelect({ id, stage, stages, onSaved, name }: { id: string; stage: string; stages: string[]; onSaved: (stage: string) => void; name?: string }) {
   const [busy, setBusy] = useState(false);
   // A failed save used to be silent: the select snapped back and nothing said why.
   const [error, setError] = useState('');
@@ -41,11 +42,12 @@ export function StageSelect({ id, stage, stages, onSaved, name }: { id: string; 
         className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none"
         onChange={async (e) => {
           if (busy) return; // aria-disabled, not disabled: a disabled select drops keyboard focus
+          const next = e.target.value;
           setBusy(true); setError('');
-          try { await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: { stage: e.target.value } }); }
+          try { await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: { stage: next } }); }
           catch (err) { setError(errorText(err, 'Could not change the stage.')); return; }
           finally { setBusy(false); }
-          onSaved();
+          onSaved(next);
         }}>
         {stages.map((s) => <option key={s} value={s}>{stageLabel[s] ?? s}</option>)}
       </select>
@@ -67,14 +69,33 @@ function Body() {
   const [data, setData] = useState<Listing | null>(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  // Said when a lead leaves the filtered list after its stage changed.
+  const [moved, setMoved] = useState('');
+  // Set after a stage change has reloaded the list; the effect below runs once that render
+  // is on screen. With a stage filter on, the changed row (and its focused select) is gone,
+  // so focus goes to the active filter button instead of falling to the page body.
+  const [checkFocus, setCheckFocus] = useState(0);
+  const filterButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  useEffect(() => {
+    if (checkFocus && focusLost()) focusFirst(filterButtons.current[stage]);
+  }, [checkFocus, stage]);
   const load = useCallback(() => api<Listing>(`/api/v1/leads?stage=${stage}`)
     .then((d) => { setData(d); setLoadError(null); })
     .catch((err) => setLoadError(errorText(err, 'Could not load your leads.'))), [stage]);
   const retry = () => { setLoadError(null); load(); };
   useEffect(() => { load(); }, [load]);
 
+  async function stageSaved(lead: CustomerRow, next: string) {
+    setMoved('');
+    await load();
+    if (stage && next !== stage) setMoved(`${lead.displayName ?? 'Unnamed'} moved to ${stageLabel[next] ?? next}.`);
+    setCheckFocus((n) => n + 1);
+  }
+
   async function exportCsv() {
-    setError('');
+    if (exporting) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
+    setError(''); setExporting(true);
     try {
       const res = await fetch(`${API_URL}/api/v1/leads/export`, { credentials: 'include' });
       if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
@@ -83,7 +104,7 @@ function Body() {
       a.href = url; a.download = `eqence-leads-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-    } catch (e) { setError(errorText(e, 'Export failed')); }
+    } catch (e) { setError(errorText(e, 'Export failed')); } finally { setExporting(false); }
   }
 
   if (!data) return loadError ? <LoadError message={loadError} onRetry={retry} /> : <p className="text-gray-500">Loading…</p>;
@@ -101,14 +122,15 @@ function Body() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
           {['', ...data.stages].map((st) => (
-            <button key={st} onClick={() => setStage(st)} aria-pressed={stage === st}
+            <button key={st} ref={(el) => { filterButtons.current[st] = el; }} onClick={() => { setMoved(''); setStage(st); }} aria-pressed={stage === st}
               className={`px-3 py-1.5 rounded-md text-sm ${stage === st ? 'bg-[#C41E3A] text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>{st ? stageLabel[st] : 'All stages'}</button>
           ))}
         </div>
-        <button className="px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50" disabled={!s.total} onClick={exportCsv}>Export CSV</button>
+        <button className="px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50 aria-disabled:opacity-60" disabled={!s.total} aria-disabled={exporting} onClick={exportCsv}>{exporting ? 'Exporting…' : 'Export CSV'}</button>
       </div>
       {loadError && <LoadError message={loadError} onRetry={retry} />}
       <LiveText text={error} className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" />
+      <LiveText text={moved} kind="status" className="text-sm text-gray-700" />
 
       {data.leads.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">
@@ -130,7 +152,7 @@ function Body() {
                   <td className="px-4 py-2 text-xs">{l.source ? sourceLabel[l.source] ?? l.source : '-'}</td>
                   <td className="px-4 py-2"><ScoreBadge score={l.leadScore} hot={data.hotScore} /></td>
                   <td className="px-4 py-2 text-xs">{l.topIntent ? intentLabel[l.topIntent] ?? l.topIntent : '-'}</td>
-                  <td className="px-4 py-2"><StageSelect id={l.id} name={l.displayName ?? 'Unnamed'} stage={l.stage} stages={data.stages} onSaved={load} /></td>
+                  <td className="px-4 py-2"><StageSelect id={l.id} name={l.displayName ?? 'Unnamed'} stage={l.stage} stages={data.stages} onSaved={(next) => stageSaved(l, next)} /></td>
                   <td className="px-4 py-2 text-xs text-gray-500 whitespace-nowrap">{ago(l.lastActivity)}</td>
                   <td className="px-4 py-2 text-right"><Link href={`/app/customers?c=${l.id}`} className="text-xs text-[#C41E3A] hover:underline">Open</Link></td>
                 </tr>
