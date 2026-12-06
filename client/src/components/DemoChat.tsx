@@ -71,11 +71,15 @@ export default function DemoChat() {
                   className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700 hover:border-gray-300">{s}</button>
               ))}
             </div>
-            <button className="btn-primary px-5 py-2.5 text-sm disabled:opacity-60" disabled={busy || !message.trim()}>{busy ? c.busy : c.button}</button>
+            <button className="btn-primary px-5 py-2.5 text-sm aria-disabled:opacity-60" aria-disabled={busy || !message.trim()}>{busy ? c.busy : c.button}</button>
           </div>
           <LiveText text={error} className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" />
+          {/* The result box mounts with its content, which screen readers often skip, so the
+              same reading goes to a live region that is always on the page. */}
+          <LiveText kind="status" className="sr-only"
+            text={result && `${c.sentiment}: ${c[result.sentiment]}. ${c.intent}: ${result.score}/100. ${c.reply}: ${result.reply}`} />
           {result && (
-            <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4" aria-live="polite">
+            <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className={`rounded-full px-2.5 py-1 font-medium ${tone[result.sentiment]}`}>{c.sentiment}: {c[result.sentiment]}</span>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">{c.intent}: {result.score}/100</span>
