@@ -16,7 +16,7 @@ test('a successful delete tells the list through the history state', () => {
 });
 
 test('the list heading can take focus', () => {
-  assert.match(list, /<h1 ref=\{headingRef\} tabIndex=\{-1\} className="[^"]*outline-none">Blog posts<\/h1>/);
+  assert.match(list, /<h1 ref=\{headingRef\} tabIndex=\{-1\} className="[^"]*outline-none [^"]*focus-visible:ring-2[^"]*">Blog posts<\/h1>/);
 });
 
 test('after a delete the list focuses its heading, says so, and clears the state', () => {

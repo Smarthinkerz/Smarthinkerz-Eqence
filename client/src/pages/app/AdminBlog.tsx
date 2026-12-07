@@ -51,7 +51,7 @@ function ListBody() {
     <div className="space-y-5">
       <AdminTabs active="blog" />
       <div className="flex items-center justify-between">
-        <h1 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none">Blog posts</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Blog posts</h1>
         <Link href="/app/admin/blog/new" className="btn-primary text-sm px-4 py-2">New post</Link>
       </div>
       <LiveNote note={note} className="p-3 rounded-lg text-sm" />
