@@ -15,7 +15,7 @@ test('no busy state sets the native disabled attribute', () => {
 });
 
 test('the card ignores presses while a request runs', () => {
-  assert.match(s, /async function run\(fn: \(\) => Promise<unknown>\) \{\n\s*if \(busy\) return;\n\s*setBusy\(true\)/);
+  assert.match(s, /async function run\(action: CardAction, fn: \(\) => Promise<unknown>\) \{\n\s*if \(busy\) return;\n\s*setPending\(action\)/);
   assert.match(s, /onClick=\{\(\) => !busy && confirm\('Remove this entry\?'\) && run\(/);
 });
 

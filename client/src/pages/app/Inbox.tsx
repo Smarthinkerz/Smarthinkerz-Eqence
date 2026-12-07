@@ -107,11 +107,15 @@ function InboxBody() {
   );
 }
 
+type CardAction = 'approve' | 'discard' | 'draft' | 'remove';
+
 export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; onChange: () => unknown; canDraft: boolean }) {
   const open = row.responses.find((x) => ['draft', 'pending_approval', 'failed'].includes(x.status));
   const sent = row.responses.find((x) => x.status === 'published' || x.status === 'approved');
   const [text, setText] = useState(open?.body ?? '');
-  const [busy, setBusy] = useState(false);
+  // Which card request is running, so only the pressed button says so ("Posting…" and so on).
+  const [pending, setPending] = useState<CardAction | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState('');
   const rtl = row.language === 'ar';
   const cardRef = useRef<HTMLElement>(null);
@@ -120,12 +124,12 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
 
   // Busy buttons use aria-disabled, not disabled: a focused button that turns disabled drops
   // keyboard focus to the page body (Chromium). So presses while busy are ignored here.
-  async function run(fn: () => Promise<unknown>) {
+  async function run(action: CardAction, fn: () => Promise<unknown>) {
     if (busy) return;
-    setBusy(true); setError('');
+    setPending(action); setError('');
     try { await fn(); }
     catch (err) { setError(errorText(err, 'Something went wrong.')); return; }
-    finally { setBusy(false); }
+    finally { setPending(null); }
     // The pressed button is usually replaced now (Approve, Discard and Draft swap the
     // controls), so keep keyboard focus on this card instead of losing it to the page.
     cardRef.current?.focus();
@@ -135,7 +139,7 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
     if (focusLost()) focusFirst(cardRef.current);
   }
 
-  const approve = (reply: ReplyRow) => run(async () => {
+  const approve = (reply: ReplyRow) => run('approve', async () => {
     // Added by hand: the merchant sends it on the platform, so put the text on the clipboard first.
     if (row.manual) await navigator.clipboard?.writeText(text.trim()).catch(() => {});
     if (text.trim() !== reply.body) await api(`/api/v1/responses/${reply.id}`, { method: 'PATCH', body: { body: text } });
@@ -174,21 +178,23 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
           <textarea id={`reply-${row.id}`} dir={rtl ? 'rtl' : 'auto'} rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)}
             className="w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
           <div className="flex flex-wrap gap-2">
-            <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60 aria-disabled:opacity-60" disabled={!text.trim()} aria-disabled={busy} onClick={() => approve(open)}>{row.manual ? 'Copy and mark as replied' : 'Approve and post'}</button>
+            <button className="btn-primary text-sm px-4 py-2 disabled:opacity-60 aria-disabled:opacity-60" disabled={!text.trim()} aria-disabled={busy} onClick={() => approve(open)}>
+              {pending === 'approve' ? (row.manual ? 'Copying…' : 'Posting…') : row.manual ? 'Copy and mark as replied' : 'Approve and post'}
+            </button>
             <button className="px-4 py-2 text-sm rounded-lg border border-gray-200 aria-disabled:opacity-60" aria-disabled={busy}
-              onClick={() => run(() => api(`/api/v1/responses/${open.id}/reject`, { method: 'POST', body: {} }))}>Discard</button>
+              onClick={() => run('discard', () => api(`/api/v1/responses/${open.id}/reject`, { method: 'POST', body: {} }))}>{pending === 'discard' ? 'Discarding…' : 'Discard'}</button>
           </div>
         </div>
       ) : (
         <div className="mt-4">
           <button className="px-4 py-2 text-sm rounded-lg border border-[#C41E3A] text-[#C41E3A] hover:bg-red-50 disabled:opacity-60 aria-disabled:opacity-60"
             disabled={!canDraft} aria-disabled={busy} title={canDraft ? '' : 'No AI replies available: choose or upgrade a plan under Billing'}
-            onClick={() => run(() => api(`/api/v1/interactions/${row.id}/draft`, { method: 'POST', body: {} }))}>
-            {busy ? 'Drafting…' : 'Draft a reply'}
+            onClick={() => run('draft', () => api(`/api/v1/interactions/${row.id}/draft`, { method: 'POST', body: {} }))}>
+            {pending === 'draft' ? 'Drafting…' : 'Draft a reply'}
           </button>
           {row.manual && (
             <button className="ms-2 px-3 py-2 text-sm text-gray-500 hover:text-red-700 aria-disabled:opacity-60" aria-disabled={busy}
-              onClick={() => !busy && confirm('Remove this entry?') && run(() => api(`/api/v1/comments/${row.id}`, { method: 'DELETE' }))}>Remove</button>
+              onClick={() => !busy && confirm('Remove this entry?') && run('remove', () => api(`/api/v1/comments/${row.id}`, { method: 'DELETE' }))}>{pending === 'remove' ? 'Removing…' : 'Remove'}</button>
           )}
         </div>
       ))}
