@@ -1,9 +1,100 @@
 # Eqence agent status
 
-## Current run
-Started 2026-12-07 08:37 Muscat (UTC+4). Status: IN PROGRESS.
-
 ## Last run
+Started 2026-12-07 08:37 Muscat (UTC+4), finished 2026-12-07 08:50 Muscat. Status: FINISHED.
+
+### Audited
+- main ac42693: pnpm install, lint, type check, build, API and worker builds, 232 unit tests and 96 integration tests
+  (local throwaway Postgres 16, outside services stubbed) all clean. No new issues, PR comments or answers from Fathi.
+- Sequences "Remove" (previous next step 4): confirmed fine. Removing message 1 moves focus to the new message 1
+  text ("Message 1 text"); removing any other moves focus to the message before it. No change.
+- Keyboard audit of Account and Connections (previous next step 5), found:
+  1. Connections and Sequences still had their own copy of the "could not load" box; its Try again removed itself and
+     focus fell to the page body (the shared LoadError fix from PR #67 did not reach them).
+  2. Connections: Sync now and Disconnect had no busy guard. A quick second Sync now sent a second request and the
+     server's sync rate limit then showed an error right after "Sync queued.".
+  3. Account (sessions, view as, password, export, delete account): no control removes itself without a focus target;
+     busy guards in place. No change.
+- PR #66 merged with the new main would have failed the new "no own Try again button" test (Billing had its own).
+- GitHub Actions still does not start jobs ("account is locked due to a billing issue").
+
+### Fixed and merged (merge commit, code only, display only)
+- PR #68 `agent/20261207-try-again-all`: Connections and Sequences use LoadError. New test/try-again-shared.test.ts
+  (3 tests, all fail on the old code) also checks that no page in client/src/pages/app renders its own Try again.
+  Browser checked on the built site at 375px with the API mocked: focus on main after Try again, list shows, no
+  outside requests. Merged as 7a2d2ee.
+- PR #69 `agent/20261207-connections-busy`: Sync now and Disconnect are aria-disabled while a row request runs, show
+  "Syncing…" or "Disconnecting…", ignore a second press, and their accessible names follow the visible text. New
+  test/connections-busy.test.ts (3 tests, all fail on the old code); test/connections-page.test.ts updated. Browser
+  checked: two Enter presses send one sync request, focus stays on the button. Merged as d78a242.
+- After the merges, on main d78a242: lint, type check, build, API and worker builds, 238 unit tests and 96
+  integration tests pass locally.
+
+### Updated, not merged
+- PR #66 branch: merged main in (merge commit, no force push) and switched the Billing "could not load the plans" box
+  to LoadError so it passes main's new test. 244 unit tests and type check pass on the branch. Still waiting for Fathi
+  (checkout page).
+- PR #43 merged with main locally: type check, 239 unit tests and 96 integration tests pass. Clean against main.
+
+### Verified live
+- Vercel project `eqence` production is still 58bb7ba (created by Fathi); no deployment of agent commits.
+  www.eqence.com /, /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up. Nothing to revert.
+
+### Open pull requests
+- #43 `agent/20261202-judgeme-connect-error` (API, clearer Judge.me connect errors): mergeable and clean against main.
+  Waiting on Needs Fathi 13.
+- #66 `agent/20261206-billing-errors-focus` (checkout page, display only): mergeable, tests pass. Waiting on Needs
+  Fathi 10.
+- Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
+
+### Needs Fathi
+1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
+   #25, #41 (API) and #10, #12, #13, #41 (worker) need a server deploy if they are not there yet. The agent does not
+   deploy to the server.
+2. Vercel does not build agent pushes to main. Redeploy main (now d78a242) in the Vercel dashboard, or check the
+   project's Git settings so commits from the agent build. Until then PRs #2, #6, #9, #14, #15, #16, #18, #20, #21,
+   #22, #24, #26, #27, #29 to #42 and #44 to #65 and #67 to #69 are not live: the live site still sends visitor IPs to ipapi.co and
+   Google, and the unprotected www.eqence.com/api/waitlist mail endpoint (PR #36) is still reachable. Still the most
+   important item.
+3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
+   https://www.eqence.com.
+4. Supabase organization unpaid: recorded as blocked; no action taken.
+5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
+   refuses writes from any other origin.
+6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
+7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
+   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
+   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
+   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
+8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
+   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
+9. Review the limits listed in the README "Request limits" table and say if any should differ.
+10. Billing page: PR #66 is ready for review (display only, no price, plan, checkout URL, webhook or order change).
+   Merge it, or say the agent may merge it.
+11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
+   I18nContext.tsx (or a translation provider named in the privacy policy).
+12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
+   deleted there (the API server uses its own RESEND_API_KEY).
+13. PR #43 (clearer Judge.me connect errors, API only): review and merge it, then include it in the next server deploy
+   of api.eqence.com. Or say the agent may merge API only PRs that wait for your next server deploy.
+14. Optional: a native Arabic and Japanese speaker could review the five new screen reader labels from PR #48
+   (home.hero_region, home.video.*) in client/src/contexts/I18nContext.tsx.
+15. GitHub Actions is not starting jobs for this account ("account is locked due to a billing issue"). CI checks
+   on pull requests fail without running until the GitHub billing issue is resolved. Account matter, the agent takes
+   no action on it. Still locked on 2026-12-07 (PRs #67 to #69).
+
+### Next steps for the next run
+1. Check Vercel for a build of d78a242 or later; if live, verify the public pages, Arabic and Japanese, the language
+   menu, the phone Menu button, no request to ipapi.co, translate.googleapis.com or Google Fonts, /api/waitlist
+   answering 404, /app loading its chunk, Try again focus, Connections busy buttons, Customers and Leads focus, and the
+   app at 375px with no sideways scroll. Revert at once if broken.
+2. Check whether GitHub Actions runs again (Needs Fathi 15). Until then, merge only after the full local check.
+3. If Fathi answered Needs Fathi 7, 8, 10, 11 or 13, act on it. Keep PRs #43 and #66 mergeable with main.
+4. Keyboard audit of Inbox and Comments at 375px with the API mocked for any remaining double press without a busy
+   guard (Approve, Publish, Regenerate) and any control without a focus target after it is removed.
+5. Admin pages (AdminBlog, AdminContent, AdminUsers): same busy guard and Try again audit.
+
+## Previous run
 Started 2026-12-07 02:36 Muscat (UTC+4), finished 2026-12-07 03:10 Muscat. Status: FINISHED.
 
 ### Audited
@@ -88,89 +179,3 @@ Started 2026-12-07 02:36 Muscat (UTC+4), finished 2026-12-07 03:10 Muscat. Statu
 5. Keyboard audit of Account (profile, password, two factor, delete account) and Connections at 375px with the API
    mocked, looking for any remaining control that removes itself when pressed.
 
-## Previous run
-Started 2026-12-06 20:36 Muscat (UTC+4), finished 2026-12-06 20:50 Muscat. Status: FINISHED.
-
-### Audited
-- main 0343922: pnpm install, lint, type check, build, API and worker builds, 222 unit tests and 96 integration tests
-  (local throwaway Postgres 16, outside services stubbed) all clean. No new issues, PR comments or answers from Fathi.
-- NEW: GitHub Actions did not run on this run's PR: "The job was not started because your account is locked due to a
-  billing issue." CI is blocked at the account level (see Needs Fathi 15). Merges this run relied on the full local
-  check (lint, type check, build, API and worker builds, all unit and integration tests).
-- Sequences editor (previous next step 3): confirmed. "Add message" turned natively disabled while focused when the
-  last allowed message was added, dropping keyboard focus to the page body, and the new message field was never focused.
-- Admin user audit endpoint (previous next step 4): GET /api/v1/admin/users/:id/audit is not used by any page in the
-  client, so its 50 row cap has no visible effect today. No change.
-
-### Fixed and merged (merge commit, code only, display only)
-- PR #65 `agent/20261206-sequences-add-focus`: Add message uses aria-disabled plus a guard, focus moves to the new
-  message text, and at the limit a note ("A sequence can have up to N messages.") is shown and linked by
-  aria-describedby. New test/sequences-add-focus.test.ts (3 tests, all fail on the old code). Browser checked on the
-  built site at 375px with the API mocked. Merged as 6860ed9 (CI could not start, see above; local checks all green).
-- After the merge, on main 6860ed9: lint, type check, build, API and worker builds, 225 unit tests and 96 integration
-  tests pass locally.
-
-### Opened, not merged (checkout page)
-- PR #66 `agent/20261206-billing-errors-focus` (Needs Fathi 10): display only fixes on the Billing page. Failed plans
-  request shows a message and Try again instead of Loading forever; checkout errors use errorText; plan buttons keep
-  focus while checkout opens and ignore a second press; "AI drafted" without a dash; return page progress line in an
-  always mounted status region. Billing is no longer exempt from the error text and live region tests. 231 unit tests
-  pass on the branch; browser checked at 375px with the API mocked. Waiting for Fathi because it is the checkout page.
-
-### Verified live
-- Vercel project `eqence` production is still 58bb7ba (created by Fathi); no deployment of agent commits.
-  www.eqence.com /, /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up. Nothing to revert.
-
-### Open pull requests
-- #43 `agent/20261202-judgeme-connect-error` (API, clearer Judge.me connect errors): mergeable and clean against main.
-  Waiting on Needs Fathi 13.
-- #66 `agent/20261206-billing-errors-focus` (checkout page, display only): waiting on Needs Fathi 10.
-- Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
-
-### Needs Fathi
-1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
-   #25, #41 (API) and #10, #12, #13, #41 (worker) need a server deploy if they are not there yet. The agent does not
-   deploy to the server.
-2. Vercel does not build agent pushes to main. Redeploy main (now 6860ed9) in the Vercel dashboard, or check the
-   project's Git settings so commits from the agent build. Until then PRs #2, #6, #9, #14, #15, #16, #18, #20, #21,
-   #22, #24, #26, #27, #29 to #42 and #44 to #65 are not live: the live site still sends visitor IPs to ipapi.co and
-   Google, and the unprotected www.eqence.com/api/waitlist mail endpoint (PR #36) is still reachable. Still the most
-   important item.
-3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
-   https://www.eqence.com.
-4. Supabase organization unpaid: recorded as blocked; no action taken.
-5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
-   refuses writes from any other origin.
-6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
-7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
-   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
-   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
-   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
-8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
-   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
-9. Review the limits listed in the README "Request limits" table and say if any should differ.
-10. Billing page: PR #66 is ready for review (display only, no price, plan, checkout URL, webhook or order change).
-   Merge it, or say the agent may merge it.
-11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
-   I18nContext.tsx (or a translation provider named in the privacy policy).
-12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
-   deleted there (the API server uses its own RESEND_API_KEY).
-13. PR #43 (clearer Judge.me connect errors, API only): review and merge it, then include it in the next server deploy
-   of api.eqence.com. Or say the agent may merge API only PRs that wait for your next server deploy.
-14. Optional: a native Arabic and Japanese speaker could review the five new screen reader labels from PR #48
-   (home.hero_region, home.video.*) in client/src/contexts/I18nContext.tsx.
-15. NEW: GitHub Actions is not starting jobs for this account ("account is locked due to a billing issue"). CI checks
-   on pull requests fail without running until the GitHub billing issue is resolved. Account matter, the agent takes
-   no action on it.
-
-### Next steps for the next run
-1. Check Vercel for a build of 6860ed9 or later; if live, verify the public pages, Arabic and Japanese, the language
-   menu, the phone Menu button, no request to ipapi.co, translate.googleapis.com or Google Fonts, /api/waitlist
-   answering 404, /app loading its chunk, the plan cards, app error text and save messages, busy buttons keeping focus,
-   Admin Users paging, Sequences Add message, and the app at 375px with no sideways scroll. Revert at once if broken.
-2. Check whether GitHub Actions runs again (Needs Fathi 15). Until then, merge only after the full local check.
-3. If Fathi answered Needs Fathi 7, 8, 10, 11 or 13, act on it. Keep PRs #43 and #66 rebased on main.
-4. Keyboard audit of the remaining app pages not yet covered this week: Customers, Leads, Comments and Brand Voice at
-   375px with the API mocked (focus after delete or save, busy buttons, live region text).
-5. Check the Sequences "Remove" message control: focus after removing message 1 goes to the new message 1; confirm it
-   reads well with a screen reader name ("Message 1 text").
