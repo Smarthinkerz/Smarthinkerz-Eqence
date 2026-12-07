@@ -4,6 +4,7 @@ import { errorText } from '../../lib/errors';
 import { voiceForm, voicePayload, type Voice } from '../../lib/brandVoice';
 import AppShell from './AppShell';
 import LiveNote from '../../components/LiveNote';
+import LoadError from '../../components/LoadError';
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 
@@ -42,7 +43,7 @@ function Body() {
       const { brandVoice } = await api<{ brandVoice: Voice }>('/api/v1/brand-voice', {
         method: 'PUT', body: voicePayload({ tone, banned, signature, dialect }),
       });
-      setVersion(brandVoice.version); setNote({ ok: true, text: 'Saved' });
+      setVersion(brandVoice.version); setNote({ ok: true, text: 'Saved.' });
       setTimeout(() => setNote((n) => (n?.ok ? null : n)), 2500);
     } catch (err) {
       setNote({ ok: false, text: errorText(err, 'Could not save. Please try again.') });
@@ -51,9 +52,7 @@ function Body() {
 
   if (!loaded) {
     return loadError
-      ? <div role="alert" className="max-w-2xl p-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
-          {loadError} <button type="button" onClick={load} className="underline font-medium">Try again</button>
-        </div>
+      ? <div className="max-w-2xl"><LoadError message={loadError} onRetry={load} /></div>
       : <p className="text-gray-500">Loading…</p>;
   }
 
