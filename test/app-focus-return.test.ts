@@ -45,6 +45,7 @@ test('sequence form moves focus when it opens and closes', () => {
 test('removing a message or a sequence keeps focus on the page', () => {
   assert.match(seq, /setFocusTarget\(\{ kind: 'step', index: Math\.max\(0, i - 1\) \}\)/);
   assert.match(seq, /<textarea id=\{`sq-step-\$\{i\}`\}/);
-  const remove = seq.slice(seq.indexOf('async function remove('));
-  assert.match(remove.slice(0, 600), /setFocusTarget\(\{ kind: 'closed' \}\)/);
+  const start = seq.indexOf('async function remove(');
+  const remove = seq.slice(start, seq.indexOf('\n  }\n', start));
+  assert.match(remove, /setFocusTarget\(\{ kind: 'closed' \}\)/);
 });
