@@ -10,7 +10,7 @@ const remove = blog.slice(blog.indexOf('async function remove()'), blog.indexOf(
 
 test('a failed delete shows a message and stays on the post', () => {
   assert.match(remove, /try \{ await api\(`\/api\/v1\/admin\/blog\/\$\{post!\.id\}`, \{ method: 'DELETE' \}\); \}/);
-  assert.match(remove, /catch \(e\) \{ setMsg\(\{ ok: false, text: errorText\(e, 'Could not delete the post\.'\) \}\); return; \}/);
+  assert.match(remove, /catch \(e\) \{ setMsg\(\{ ok: false, text: errorText\(e, 'Could not delete the post\.'\) \}\);( setBusy\(''\);)? return; \}/);
 });
 
 test('the post list opens only after a successful delete', () => {
