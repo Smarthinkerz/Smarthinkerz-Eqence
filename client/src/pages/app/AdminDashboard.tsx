@@ -46,6 +46,7 @@ function Body({ name }: { name: string }) {
         <p className="text-sm text-gray-600">Signed in as {name}.</p>
       </div>
       {error && <LoadError message={error} onRetry={load} />}
+      {!o && !error && <p className="text-sm text-gray-500">Loading the overview…</p>}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Link href="/app/admin/content" className="block rounded-xl border-2 border-gray-100 bg-white p-5 hover:border-[#C41E3A]">
