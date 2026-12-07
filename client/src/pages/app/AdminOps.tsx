@@ -121,7 +121,9 @@ function SecurityBody() {
   const [key, setKey] = useState({ label: '', scopes: '', ipAllowlist: '', ratePerMin: 60 });
   const [issued, setIssued] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // The action that is running (null when none), so only the pressed button says what is
+  // happening while every other action button is aria-disabled.
+  const [busy, setBusy] = useState<string | null>(null);
   // Where keyboard focus goes after an action removes the button that was pressed (End,
   // Remove ban, Revoke, I have saved it), so it does not drop to the page body.
   const sessionsHeading = useRef<HTMLHeadingElement>(null);
@@ -142,14 +144,14 @@ function SecurityBody() {
 
   // Ignores presses while another action runs, so a second Enter cannot create a second key
   // or send a second ban. On success the list reloads and focus moves to `focusTo`.
-  const run = async (what: string, fn: () => Promise<unknown>, focusTo?: RefObject<HTMLElement | null>) => {
+  const run = async (action: string, what: string, fn: () => Promise<unknown>, focusTo?: RefObject<HTMLElement | null>) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(action);
     setNote(null);
-    try { await fn(); } catch (e) { setNote({ ok: false, text: errorText(e, 'That did not work') }); setBusy(false); return; }
+    try { await fn(); } catch (e) { setNote({ ok: false, text: errorText(e, 'That did not work') }); setBusy(null); return; }
     setNote({ ok: true, text: what });
     await load();
-    setBusy(false);
+    setBusy(null);
     focusTo?.current?.focus();
   };
 
@@ -185,8 +187,8 @@ function SecurityBody() {
                   <td className={`${td} text-right whitespace-nowrap`}>
                     {s.current ? <span className="text-xs text-gray-500">this session</span> : (
                       <div className="flex justify-end gap-2">
-                        <button className={btn} aria-disabled={busy} aria-label={`End this session of ${s.email}`} onClick={() => !busy && confirm(`End this session of ${s.email}?`) && run('Session ended.', () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { sessionId: s.id } }), sessionsHeading)}>End</button>
-                        <button className={btn} aria-disabled={busy} aria-label={`Sign ${s.email} out everywhere`} onClick={() => !busy && confirm(`Sign ${s.email} out everywhere?`) && run(`${s.email} signed out everywhere.`, () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { userId: s.userId } }), sessionsHeading)}>End all</button>
+                        <button className={btn} aria-disabled={!!busy} aria-label={busy === `end:${s.id}` ? `Ending this session of ${s.email}` : `End this session of ${s.email}`} onClick={() => !busy && confirm(`End this session of ${s.email}?`) && run(`end:${s.id}`, 'Session ended.', () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { sessionId: s.id } }), sessionsHeading)}>{busy === `end:${s.id}` ? 'Ending…' : 'End'}</button>
+                        <button className={btn} aria-disabled={!!busy} aria-label={busy === `endall:${s.id}` ? `Signing ${s.email} out everywhere` : `Sign ${s.email} out everywhere`} onClick={() => !busy && confirm(`Sign ${s.email} out everywhere?`) && run(`endall:${s.id}`, `${s.email} signed out everywhere.`, () => api('/api/v1/admin/sessions/revoke', { method: 'POST', body: { userId: s.userId } }), sessionsHeading)}>{busy === `endall:${s.id}` ? 'Signing out…' : 'End all'}</button>
                         {s.ipAddress && <button className={`${btn} text-red-700 border-red-200`} aria-label={`Ban address ${s.ipAddress}`} onClick={() => { setBan({ ...ban, ip: s.ipAddress! }); banIpInput.current?.focus(); }}>Ban address…</button>}
                       </div>
                     )}
@@ -201,18 +203,18 @@ function SecurityBody() {
       <section className={`${card} p-5`}>
         <h2 ref={bansHeading} tabIndex={-1} className="font-semibold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Banned addresses {bans && <span className="text-sm font-normal text-gray-500">({bans.bans.length})</span>}</h2>
         <p className="text-sm text-gray-600 mt-1">A banned address cannot open the app or sign in until the ban ends. {bans ? `Your address is ${bans.yourIp} and cannot be banned.` : 'Your own address cannot be banned.'}</p>
-        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(`${ban.ip} banned for ${ban.hours} hours.`, async () => { await api('/api/v1/admin/bans', { method: 'POST', body: ban }); setBan({ ip: '', reason: '', hours: 24 }); }); }}>
+        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run('ban', `${ban.ip} banned for ${ban.hours} hours.`, async () => { await api('/api/v1/admin/bans', { method: 'POST', body: ban }); setBan({ ip: '', reason: '', hours: 24 }); }); }}>
           <label className="text-xs text-gray-700">IP address<input ref={banIpInput} required className={`${input} block mt-1 w-48`} placeholder="203.0.113.9" value={ban.ip} onChange={(e) => setBan({ ...ban, ip: e.target.value })} /></label>
           <label className="text-xs text-gray-700">Reason<input className={`${input} block mt-1 w-56`} maxLength={200} value={ban.reason} onChange={(e) => setBan({ ...ban, reason: e.target.value })} /></label>
           <label className="text-xs text-gray-700">Hours<input type="number" min={1} max={8760} className={`${input} block mt-1 w-24`} value={ban.hours} onChange={(e) => setBan({ ...ban, hours: Number(e.target.value) || 24 })} /></label>
-          <button aria-disabled={busy} className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm aria-disabled:opacity-50">Ban</button>
+          <button aria-disabled={!!busy} className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm aria-disabled:opacity-50">{busy === 'ban' ? 'Banning…' : 'Ban'}</button>
         </form>
         {!!bans?.bans.length && (
           <ul className="mt-4 divide-y divide-gray-100 text-sm">
             {bans.bans.map((b) => (
               <li key={b.ip} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <span><b className="font-mono">{b.ip}</b>{b.reason ? ` · ${b.reason}` : ''}<span className="text-gray-500"> · until {when(b.bannedUntil)}{b.bannedByEmail ? ` · by ${b.bannedByEmail}` : ''}</span></span>
-                <button className={btn} aria-disabled={busy} aria-label={`Remove ban on ${b.ip}`} onClick={() => run(`${b.ip} unbanned.`, () => api(`/api/v1/admin/bans/${encodeURIComponent(b.ip)}`, { method: 'DELETE' }), bansHeading)}>Remove ban</button>
+                <button className={btn} aria-disabled={!!busy} aria-label={busy === `unban:${b.ip}` ? `Removing the ban on ${b.ip}` : `Remove ban on ${b.ip}`} onClick={() => run(`unban:${b.ip}`, `${b.ip} unbanned.`, () => api(`/api/v1/admin/bans/${encodeURIComponent(b.ip)}`, { method: 'DELETE' }), bansHeading)}>{busy === `unban:${b.ip}` ? 'Removing…' : 'Remove ban'}</button>
               </li>
             ))}
           </ul>
@@ -226,7 +228,7 @@ function SecurityBody() {
           e.preventDefault();
           if (busy) return;
           setIssued(null);
-          run('Key created. Copy it now: it will not be shown again.', async () => {
+          run('key', 'Key created. Copy it now: it will not be shown again.', async () => {
             const r = await api<{ key: { apiKey: string } }>('/api/v1/admin/api-keys', { method: 'POST', body: key });
             setIssued(r.key.apiKey); setKey({ label: '', scopes: '', ipAllowlist: '', ratePerMin: 60 });
           });
@@ -235,7 +237,7 @@ function SecurityBody() {
           <label className="text-xs text-gray-700">Scopes (comma separated)<input className={`${input} block mt-1 w-44`} value={key.scopes} onChange={(e) => setKey({ ...key, scopes: e.target.value })} /></label>
           <label className="text-xs text-gray-700">Allowed IPs (optional)<input className={`${input} block mt-1 w-52`} value={key.ipAllowlist} onChange={(e) => setKey({ ...key, ipAllowlist: e.target.value })} /></label>
           <label className="text-xs text-gray-700">Calls per minute<input type="number" min={1} max={600} className={`${input} block mt-1 w-28`} value={key.ratePerMin} onChange={(e) => setKey({ ...key, ratePerMin: Number(e.target.value) || 60 })} /></label>
-          <button ref={createKeyButton} aria-disabled={busy} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50">Create key</button>
+          <button ref={createKeyButton} aria-disabled={!!busy} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50">{busy === 'key' ? 'Creating…' : 'Create key'}</button>
         </form>
         {issued && (
           <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm">
@@ -252,7 +254,7 @@ function SecurityBody() {
                 <span><b className="font-mono">eqk_{k.keyId}_…</b>{k.label ? ` · ${k.label}` : ''}
                   <span className="text-gray-500"> · {k.ratePerMin}/min{k.scopes.length ? ` · ${k.scopes.join(', ')}` : ''}{k.ipAllowlist.length ? ` · only from ${k.ipAllowlist.join(', ')}` : ''} · last used {when(k.lastUsedAt)} · by {k.ownerEmail}</span></span>
                 {k.revoked ? <span className="text-xs">revoked</span>
-                  : <button className={`${btn} text-red-700 border-red-200`} aria-disabled={busy} aria-label={`Revoke key eqk_${k.keyId}`} onClick={() => !busy && confirm('Revoke this key? Anything using it stops working.') && run('Key revoked.', () => api(`/api/v1/admin/api-keys/${k.id}`, { method: 'DELETE' }), keysHeading)}>Revoke</button>}
+                  : <button className={`${btn} text-red-700 border-red-200`} aria-disabled={!!busy} aria-label={busy === `revoke:${k.id}` ? `Revoking key eqk_${k.keyId}` : `Revoke key eqk_${k.keyId}`} onClick={() => !busy && confirm('Revoke this key? Anything using it stops working.') && run(`revoke:${k.id}`, 'Key revoked.', () => api(`/api/v1/admin/api-keys/${k.id}`, { method: 'DELETE' }), keysHeading)}>{busy === `revoke:${k.id}` ? 'Revoking…' : 'Revoke'}</button>}
               </li>
             ))}
           </ul>
@@ -295,7 +297,8 @@ function SystemBody() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // What is running: 'all' (Retry all), a job id (its Retry) or 'refresh'; null when idle.
+  const [busy, setBusy] = useState<string | null>(null);
   // A replayed job leaves the list, taking its Retry button with it: focus goes here instead.
   const jobsHeading = useRef<HTMLHeadingElement>(null);
   // Never rejects; a failed load (first or a 30 second refresh) is shown with Try again and
@@ -309,15 +312,23 @@ function SystemBody() {
 
   async function replay(body: { ids?: number[]; all?: boolean }) {
     if (busy) return;
-    setBusy(true);
+    setBusy(body.all ? 'all' : String(body.ids?.[0]));
     setNote(null);
     let r: { replayed: number };
     try { r = await api<{ replayed: number }>('/api/v1/admin/jobs/replay', { method: 'POST', body }); }
-    catch (e) { setNote({ ok: false, text: errorText(e, 'Replay failed') }); setBusy(false); return; }
+    catch (e) { setNote({ ok: false, text: errorText(e, 'Replay failed') }); setBusy(null); return; }
     setNote({ ok: true, text: `${r.replayed} job${r.replayed === 1 ? '' : 's'} put back in the queue.` });
     await load();
-    setBusy(false);
+    setBusy(null);
     jobsHeading.current?.focus();
+  }
+
+  // Refresh keeps its button (and focus) and ignores presses while anything runs.
+  async function refresh() {
+    if (busy) return;
+    setBusy('refresh');
+    await load();
+    setBusy(null);
   }
 
   const up = (s: number) => (s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor((s % 86400) / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.floor(s / 60)} min`);
@@ -330,7 +341,7 @@ function SystemBody() {
       <AdminTabs active="system" />
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-bold text-gray-900">System</h1>
-        <button className={btn} onClick={() => load()}>Refresh</button>
+        <button className={btn} aria-disabled={!!busy} onClick={refresh}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
       </div>
       <Notice note={note} />
       {loadError && <LoadError message={loadError} onRetry={() => load()} />}
@@ -358,7 +369,7 @@ function SystemBody() {
       <section className={card}>
         <div className="px-5 pt-4 flex items-center justify-between">
           <h2 ref={jobsHeading} tabIndex={-1} className="font-semibold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Failed jobs {jobs && <span className="text-sm font-normal text-gray-500">({jobs.length})</span>}</h2>
-          {!!jobs?.length && <button className={btn} aria-disabled={busy} onClick={() => !busy && confirm('Retry every failed job?') && replay({ all: true })}>Retry all</button>}
+          {!!jobs?.length && <button className={btn} aria-disabled={!!busy} onClick={() => !busy && confirm('Retry every failed job?') && replay({ all: true })}>{busy === 'all' ? 'Retrying…' : 'Retry all'}</button>}
         </div>
         {!jobs ? <p className="px-5 py-4 text-sm text-gray-500">{loadError ? 'Not loaded.' : 'Loading…'}</p> : jobs.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">No failed jobs. A job lands here after six failed attempts.</p> : (
           <ul className="mt-2 divide-y divide-gray-100 text-sm">
@@ -366,7 +377,7 @@ function SystemBody() {
               <li key={j.id} className="px-5 py-2 flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0"><b>{j.topic}</b> <span className="text-gray-500">#{j.id} · {j.attempts} attempts · {when(j.createdAt)}</span>
                   <div className="text-xs text-red-700 break-all">{j.lastError}</div></div>
-                <button className={btn} aria-disabled={busy} aria-label={`Retry job ${j.id}, ${j.topic}`} onClick={() => replay({ ids: [j.id] })}>Retry</button>
+                <button className={btn} aria-disabled={!!busy} aria-label={busy === String(j.id) ? `Retrying job ${j.id}, ${j.topic}` : `Retry job ${j.id}, ${j.topic}`} onClick={() => replay({ ids: [j.id] })}>{busy === String(j.id) ? 'Retrying…' : 'Retry'}</button>
               </li>
             ))}
           </ul>
