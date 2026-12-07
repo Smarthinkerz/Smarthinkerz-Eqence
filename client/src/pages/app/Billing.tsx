@@ -6,6 +6,7 @@ import { Link, useSearch } from 'wouter';
 import { api, type Me } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { LiveText } from '../../components/LiveNote';
+import LoadError from '../../components/LoadError';
 import { parseHubReturn } from '../../lib/hubReturn';
 import { storedRef } from '../../lib/ref';
 import AppShell from './AppShell';
@@ -82,8 +83,7 @@ function BillingBody({ me }: { me: Me }) {
           </div>
         </div>
         <LiveText text={error} className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
-        <LiveText text={loadError} className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
-        {plans === null && loadError ? <button type="button" onClick={loadPlans} className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50">Try again</button>
+        {plans === null && loadError ? <LoadError message={loadError} onRetry={loadPlans} />
           : plans === null ? <p className="text-gray-500">Loading…</p> : plans.length === 0 ? <p className="text-gray-600">Plans are not available yet.</p> : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {plans.map((p) => {

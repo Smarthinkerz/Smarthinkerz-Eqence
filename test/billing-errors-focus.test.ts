@@ -11,8 +11,8 @@ const s = readFileSync(join(import.meta.dirname, '..', 'client', 'src', 'pages',
 
 test('a failed plans request shows a message and a retry', () => {
   assert.match(s, /\.catch\(\(err\) => setLoadError\(errorText\(err, 'Could not load the plans\./);
-  assert.match(s, /plans === null && loadError \? <button type="button" onClick=\{loadPlans\}/);
-  assert.match(s, /<LiveText text=\{loadError\}/);
+  // The shared LoadError box: Try again moves focus to the main region before it is removed.
+  assert.match(s, /plans === null && loadError \? <LoadError message=\{loadError\} onRetry=\{loadPlans\} \/>/);
 });
 
 test('a failed usage request does not throw unhandled', () => {
