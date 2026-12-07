@@ -28,6 +28,9 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
   const [page, setPage] = useState(1);
   const [shownPage, setShownPage] = useState(1); // the page the rows on screen belong to
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // The account change that is running. Row buttons say what is happening and ignore presses
+  // until the list has reloaded (aria-disabled, not disabled, which drops keyboard focus).
+  const [rowBusy, setRowBusy] = useState<{ id: string; action: 'role' | 'access' } | null>(null);
 
   const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(() => api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}&page=${page}`)
@@ -40,13 +43,18 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   async function change(u: Row, body: { role?: string; disabled?: boolean }, question: string, done: string) {
+    if (rowBusy) return;
     if (!confirm(`${question}\n\n${u.email}`)) return;
     setMsg(null);
+    setRowBusy({ id: u.id, action: body.role ? 'role' : 'access' });
     try {
-      await api(`/api/v1/admin/users/${u.id}`, { method: 'PATCH', body });
-      setMsg({ ok: true, text: `${u.email} ${done}` });
-    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Change failed') }); return; }
-    await load();
+      try {
+        await api(`/api/v1/admin/users/${u.id}`, { method: 'PATCH', body });
+        setMsg({ ok: true, text: `${u.email} ${done}` });
+      } catch (e) { setMsg({ ok: false, text: errorText(e, 'Change failed') }); return; }
+      // Busy until the list shows the new state, so the label does not flip back for a moment.
+      await load();
+    } finally { setRowBusy(null); }
   }
 
   const btn = 'px-2.5 py-1 rounded-md border border-gray-200 text-xs hover:border-gray-300 aria-disabled:opacity-50';
@@ -71,6 +79,8 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
             <tbody className="divide-y divide-gray-100">
               {rows.map((u) => {
                 const locked = u.id === myId || (u.isSuperUser && !iAmSuper);
+                const busyRole = rowBusy?.id === u.id && rowBusy.action === 'role';
+                const busyAccess = rowBusy?.id === u.id && rowBusy.action === 'access';
                 return (
                   <tr key={u.id} className={u.disabled ? 'bg-gray-50 text-gray-500' : ''}>
                     <td className="px-4 py-2">
@@ -85,11 +95,11 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
                       {locked ? <span className="text-xs text-gray-500">{u.id === myId ? 'you' : 'super user'}</span> : (
                         <div className="flex justify-end gap-2">
                           {!u.isSuperUser && (u.role === 'admin'
-                            ? <button className={btn} onClick={() => change(u, { role: 'user' }, 'Remove the admin role from this account?', 'is now a regular user.')}>Make user</button>
-                            : <button className={btn} onClick={() => change(u, { role: 'admin' }, 'Make this account an admin?', 'is now an admin.')}>Make admin</button>)}
+                            ? <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { role: 'user' }, 'Remove the admin role from this account?', 'is now a regular user.')}>{busyRole ? 'Updating role…' : 'Make user'}</button>
+                            : <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { role: 'admin' }, 'Make this account an admin?', 'is now an admin.')}>{busyRole ? 'Updating role…' : 'Make admin'}</button>)}
                           {u.disabled
-                            ? <button className={btn} onClick={() => change(u, { disabled: false }, 'Let this account sign in again?', 'can sign in again.')}>Re-enable</button>
-                            : <button className={`${btn} text-red-700 border-red-200`} onClick={() => change(u, { disabled: true }, 'Disable this account and sign it out everywhere?', 'is disabled and signed out.')}>Disable</button>}
+                            ? <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { disabled: false }, 'Let this account sign in again?', 'can sign in again.')}>{busyAccess ? 'Enabling…' : 'Re-enable'}</button>
+                            : <button className={`${btn} text-red-700 border-red-200`} aria-disabled={!!rowBusy} onClick={() => change(u, { disabled: true }, 'Disable this account and sign it out everywhere?', 'is disabled and signed out.')}>{busyAccess ? 'Disabling…' : 'Disable'}</button>}
                         </div>
                       )}
                     </td>
