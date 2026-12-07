@@ -29,20 +29,20 @@ test('requests ignore presses while one is running', () => {
   for (const name of ['async function exportCsv()', 'const run = async', 'async function replay(']) {
     const b = body(name);
     const guard = b.search(/if \((exporting|busy)\) return;/);
-    assert.ok(guard > 0 && guard < b.search(/set(Exporting|Busy)\(true\)/), name);
+    assert.ok(guard > 0 && guard < b.search(/set(Exporting\(true\)|Busy\((?!null))/), name);
   }
   assert.match(s, /e\.preventDefault\(\);\n\s*if \(busy\) return;\n\s*setIssued\(null\);/);
-  assert.match(s, /ref=\{createKeyButton\} aria-disabled=\{busy\}/);
-  assert.match(s, /<button aria-disabled=\{busy\} className="[^"]*aria-disabled:opacity-50">Ban</);
+  assert.match(s, /ref=\{createKeyButton\} aria-disabled=\{!!busy\}/);
+  assert.match(s, /<button aria-disabled=\{!!busy\} className="[^"]*aria-disabled:opacity-50">\{busy === 'ban' \? 'Banning…' : 'Ban'\}</);
 });
 
 test('a busy state is always cleared, also after a failure', () => {
   const r = body('const run = async');
-  assert.match(r, /catch \(e\) \{ setNote\(\{ ok: false[^}]*\}\); setBusy\(false\); return; \}/);
-  assert.match(r, /await load\(\);\n\s*setBusy\(false\);\n\s*focusTo\?\.current\?\.focus\(\);/);
+  assert.match(r, /catch \(e\) \{ setNote\(\{ ok: false[^}]*\}\); setBusy\(null\); return; \}/);
+  assert.match(r, /await load\(\);\n\s*setBusy\(null\);\n\s*focusTo\?\.current\?\.focus\(\);/);
   const p = body('async function replay(');
-  assert.match(p, /setBusy\(false\); return; \}/);
-  assert.match(p, /await load\(\);\n\s*setBusy\(false\);\n\s*jobsHeading\.current\?\.focus\(\);/);
+  assert.match(p, /setBusy\(null\); return; \}/);
+  assert.match(p, /await load\(\);\n\s*setBusy\(null\);\n\s*jobsHeading\.current\?\.focus\(\);/);
   assert.match(body('async function exportCsv()'), /finally \{ setExporting\(false\); \}/);
 });
 
@@ -50,9 +50,9 @@ test('actions that remove the pressed button move focus to a heading', () => {
   for (const ref of ['sessionsHeading', 'bansHeading', 'keysHeading', 'jobsHeading']) {
     assert.match(s, new RegExp(`<h2 ref=\\{${ref}\\} tabIndex=\\{-1\\}`), ref);
   }
-  assert.equal((s.match(/, sessionsHeading\)\}>End/g) ?? []).length, 2);
-  assert.match(s, /, bansHeading\)\}>Remove ban/);
-  assert.match(s, /, keysHeading\)\}>Revoke/);
+  assert.equal((s.match(/, sessionsHeading\)\}>\{busy === `end(all)?:\$\{s\.id\}`/g) ?? []).length, 2);
+  assert.match(s, /, bansHeading\)\}>\{busy === `unban:/);
+  assert.match(s, /, keysHeading\)\}>\{busy === `revoke:/);
   assert.match(s, /setIssued\(null\); setNote\(null\); createKeyButton\.current\?\.focus\(\);/);
 });
 
@@ -64,7 +64,8 @@ test('Ban address moves focus into the ban form', () => {
 test('row buttons say which row they act on', () => {
   for (const label of ['End this session of ${s.email}', 'Sign ${s.email} out everywhere', 'Ban address ${s.ipAddress}',
     'Remove ban on ${b.ip}', 'Revoke key eqk_${k.keyId}', 'Retry job ${j.id}, ${j.topic}']) {
-    assert.ok(s.includes(`aria-label={\`${label}\`}`), label);
+    // The label may switch to a busy wording first; the idle wording must still be there.
+    assert.ok(s.includes(`aria-label={\`${label}\`}`) || s.includes(`: \`${label}\`}`), label);
   }
 });
 
