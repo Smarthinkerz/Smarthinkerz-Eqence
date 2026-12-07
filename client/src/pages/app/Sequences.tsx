@@ -93,9 +93,7 @@ function Body() {
 
   if (!data) {
     return loadError
-      ? <div role="alert" className="max-w-3xl p-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
-          {loadError} <button type="button" onClick={firstLoad} className="underline font-medium">Try again</button>
-        </div>
+      ? <div className="max-w-3xl"><LoadError message={loadError} onRetry={firstLoad} /></div>
       : <p className="text-gray-500">Loading…</p>;
   }
   return (

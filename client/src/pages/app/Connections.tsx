@@ -3,6 +3,7 @@ import { api, type ConnectionRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import AppShell from './AppShell';
 import LiveNote from '../../components/LiveNote';
+import LoadError from '../../components/LoadError';
 import { connectionStatusText } from '../../lib/connectionStatus';
 import { focusFirst } from '../../lib/focus';
 
@@ -89,9 +90,7 @@ function ConnectionsBody() {
         <h2 ref={listHeading} tabIndex={-1} className="mx-5 mt-4 font-semibold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Connected sources</h2>
         {rows === null ? (
           loadError
-            ? <div role="alert" className="mx-5 my-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
-                {loadError} <button type="button" onClick={firstLoad} className="underline font-medium">Try again</button>
-              </div>
+            ? <div className="mx-5 my-4"><LoadError message={loadError} onRetry={firstLoad} /></div>
             : <p className="px-5 py-4 text-sm text-gray-500">Loading…</p>
         ) : rows.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">Nothing connected yet.</p> : (
           <ul className="divide-y divide-gray-100">
