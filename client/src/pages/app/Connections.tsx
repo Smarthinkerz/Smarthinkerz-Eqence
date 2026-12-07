@@ -20,6 +20,8 @@ function ConnectionsBody() {
   const [shopDomain, setShopDomain] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [busy, setBusy] = useState(false);
+  // The store row whose Sync now or Disconnect request is running; a second press is ignored.
+  const [rowBusy, setRowBusy] = useState<{ id: string; action: 'sync' | 'disconnect' } | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
 
@@ -31,23 +33,25 @@ function ConnectionsBody() {
   useEffect(firstLoad, []);
 
   async function syncNow(id: string) {
-    setMessage(null);
+    if (rowBusy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
+    setRowBusy({ id, action: 'sync' }); setMessage(null);
     try {
       await api(`/api/v1/connections/${id}/sync`, { method: 'POST', body: {} });
       setMessage({ kind: 'ok', text: 'Sync queued.' });
-    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not queue a sync.') }); }
+    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not queue a sync.') }); } finally { setRowBusy(null); }
   }
 
   async function disconnect(id: string) {
+    if (rowBusy) return;
     if (!confirm('Disconnect this store? Eqence stops reading its reviews.')) return;
-    setMessage(null);
+    setRowBusy({ id, action: 'disconnect' }); setMessage(null);
     try {
       await api(`/api/v1/connections/${id}`, { method: 'DELETE' });
       setMessage({ kind: 'ok', text: 'Store disconnected. Eqence no longer reads its reviews.' });
       // The row's buttons are gone now; keep keyboard focus on that row (or the list heading).
       await load().catch(() => {});
       focusFirst(document.getElementById(`conn-${id}`), listHeading.current);
-    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not disconnect this store.') }); }
+    } catch (err) { setMessage({ kind: 'err', text: errorText(err, 'Could not disconnect this store.') }); } finally { setRowBusy(null); }
   }
 
   async function connect(e: React.FormEvent) {
@@ -94,7 +98,10 @@ function ConnectionsBody() {
             : <p className="px-5 py-4 text-sm text-gray-500">Loading…</p>
         ) : rows.length === 0 ? <p className="px-5 py-4 text-sm text-gray-500">Nothing connected yet.</p> : (
           <ul className="divide-y divide-gray-100">
-            {rows.map((c) => (
+            {rows.map((c) => {
+              const syncText = rowBusy?.id === c.id && rowBusy.action === 'sync' ? 'Syncing…' : 'Sync now';
+              const disconnectText = rowBusy?.id === c.id && rowBusy.action === 'disconnect' ? 'Disconnecting…' : 'Disconnect';
+              return (
               <li key={c.id} id={`conn-${c.id}`} tabIndex={-1} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C41E3A]/40">
                 <div>
                   <div className="font-medium text-gray-900">Judge.me · {c.externalAccount}</div>
@@ -105,14 +112,15 @@ function ConnectionsBody() {
                 </div>
                 {c.status !== 'revoked' && (
                   <div className="flex gap-2">
-                    <button type="button" aria-label={`Sync now, ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-gray-200 hover:border-gray-300"
-                      onClick={() => syncNow(c.id)}>Sync now</button>
-                    <button type="button" aria-label={`Disconnect ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
-                      onClick={() => disconnect(c.id)}>Disconnect</button>
+                    <button type="button" aria-label={`${syncText}, ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-gray-200 hover:border-gray-300 aria-disabled:opacity-60"
+                      aria-disabled={!!rowBusy} onClick={() => syncNow(c.id)}>{syncText}</button>
+                    <button type="button" aria-label={`${disconnectText} ${c.externalAccount}`} className="px-3 py-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50 aria-disabled:opacity-60"
+                      aria-disabled={!!rowBusy} onClick={() => disconnect(c.id)}>{disconnectText}</button>
                   </div>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

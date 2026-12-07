@@ -21,6 +21,9 @@ test('disconnecting says so and keeps focus on the row or the list heading', () 
 });
 
 test('each store button names its store and starts with the visible text', () => {
-  assert.match(page, /aria-label=\{`Sync now, \$\{c\.externalAccount\}`\}/);
-  assert.match(page, /aria-label=\{`Disconnect \$\{c\.externalAccount\}`\}/);
+  // The name follows the visible text, including while busy ("Syncing…", "Disconnecting…").
+  assert.match(page, /aria-label=\{`\$\{syncText\}, \$\{c\.externalAccount\}`\}[^\n]*\n[^\n]*>\{syncText\}<\/button>/);
+  assert.match(page, /aria-label=\{`\$\{disconnectText\} \$\{c\.externalAccount\}`\}[^\n]*\n[^\n]*>\{disconnectText\}<\/button>/);
+  assert.match(page, /const syncText = [^;]*'Syncing…' : 'Sync now';/);
+  assert.match(page, /const disconnectText = [^;]*'Disconnecting…' : 'Disconnect';/);
 });
