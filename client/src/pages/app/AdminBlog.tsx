@@ -1,6 +1,6 @@
 // Blog manager: list, write (English and Arabic), cover upload, publish, and an AI
 // writing assistant. AI output only goes into the form; nothing is saved until "Save".
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL, ApiError } from '../../lib/api';
@@ -8,6 +8,7 @@ import { errorText, isNotFound } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import LiveNote, { LiveText } from '../../components/LiveNote';
+import { focusFirst, focusLost } from '../../lib/focus';
 
 export interface AdminPost {
   id: string; slug: string; status: 'draft' | 'published';
@@ -91,6 +92,15 @@ function EditBody() {
       .catch((err) => { setNotFound(isNotFound(err)); setLoadError(isNotFound(err) ? 'This post was not found.' : errorText(err, 'Could not load this post.')); });
   };
   useEffect(loadPost, [params?.id, isNew]);
+  // Unpublish removes its own button once the post is a draft, and focus fell to the page
+  // body. After a save re-renders the buttons, a lost focus moves to Publish instead.
+  const publishRef = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (focusLost()) focusFirst(publishRef.current);
+  }, [post]);
 
   if (!post) return (
     <div className="space-y-4">
@@ -113,6 +123,7 @@ function EditBody() {
       const r = isNew
         ? await api<{ post: AdminPost }>('/api/v1/admin/blog', { method: 'POST', body })
         : await api<{ post: AdminPost }>(`/api/v1/admin/blog/${post!.id}`, { method: 'PATCH', body });
+      refocus.current = true;
       setPost(r.post);
       setMsg({ ok: true, text: r.post.status === 'published' ? 'Saved and published.' : 'Saved as draft.' });
       if (isNew) navigate(`/app/admin/blog/${r.post.id}`, { replace: true });
@@ -158,10 +169,11 @@ function EditBody() {
   }
 
   async function remove() {
-    if (!post!.id || !confirm('Delete this post permanently?')) return;
-    setMsg(null);
+    // Busy: a delete must not start while a save, upload or AI request is still running.
+    if (busy || !post!.id || !confirm('Delete this post permanently?')) return;
+    setBusy('delete'); setMsg(null);
     try { await api(`/api/v1/admin/blog/${post!.id}`, { method: 'DELETE' }); }
-    catch (e) { setMsg({ ok: false, text: errorText(e, 'Could not delete the post.') }); return; }
+    catch (e) { setMsg({ ok: false, text: errorText(e, 'Could not delete the post.') }); setBusy(''); return; }
     navigate('/app/admin/blog');
   }
 
@@ -178,11 +190,11 @@ function EditBody() {
         <div className="flex flex-wrap items-center gap-2">
           <LiveNote note={msg} inline className="text-sm" />
           <button className={btn} aria-disabled={!!busy} onClick={() => save('draft')}>Save draft</button>
-          <button className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50" aria-disabled={!!busy} onClick={() => save('published')}>
+          <button ref={publishRef} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50" aria-disabled={!!busy} onClick={() => save('published')}>
             {post.status === 'published' ? 'Save and keep published' : 'Publish'}
           </button>
           {!isNew && post.status === 'published' && <button className={btn} aria-disabled={!!busy} onClick={() => save('draft')}>Unpublish</button>}
-          {!isNew && <button className="px-3 py-1.5 rounded-md border border-red-200 text-sm text-red-700 hover:bg-red-50" onClick={remove}>Delete</button>}
+          {!isNew && <button className="px-3 py-1.5 rounded-md border border-red-200 text-sm text-red-700 hover:bg-red-50 aria-disabled:opacity-50" aria-disabled={!!busy} onClick={remove}>{busy === 'delete' ? 'Deleting…' : 'Delete'}</button>}
         </div>
       </div>
 
@@ -247,7 +259,7 @@ function EditBody() {
               <button className={btn} disabled={!(post.bodyEn ?? '').trim()} aria-disabled={!!busy} onClick={async () => { const t = await ai('improve', post.bodyEn ?? ''); if (t) setAiOut(t); }}>Improve body</button>
             </div>
             <LiveText kind="status" className="text-sm text-gray-500"
-              text={!!busy && !['save', 'upload', 'translate_ar'].includes(busy) && (busy === 'full_post' ? (length === 'long' ? 'Writing a long post. This can take two to three minutes; keep this page open.' : length === 'medium' ? 'Writing. This can take up to a minute.' : 'Writing…') : 'Working…')} />
+              text={!!busy && !['save', 'upload', 'translate_ar', 'delete'].includes(busy) && (busy === 'full_post' ? (length === 'long' ? 'Writing a long post. This can take two to three minutes; keep this page open.' : length === 'medium' ? 'Writing. This can take up to a minute.' : 'Writing…') : 'Working…')} />
             {aiOut && <p className="text-xs text-gray-500">{aiOut.trim().split(/\s+/).filter(Boolean).length.toLocaleString()} words</p>}
             {aiOut && (
               <div className="space-y-2">
