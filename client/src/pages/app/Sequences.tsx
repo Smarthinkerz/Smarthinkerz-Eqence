@@ -28,6 +28,9 @@ function Body() {
   const [data, setData] = useState<Listing | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
+  // The sequence being deleted (null when none): its Delete button says so and every other
+  // Delete is aria-disabled until the list reloads.
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Keyboard focus: the form heading when the form opens, the button that opened it (or the
@@ -74,13 +77,17 @@ function Body() {
   }
 
   async function remove(s: Sequence) {
+    if (deleting || busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     if (!confirm(`Delete the sequence "${s.name}"?`)) return;
+    setDeleting(s.id); setNote(null);
     try { await api(`/api/v1/sequences/${s.id}`, { method: 'DELETE' }); }
-    catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); return; }
-    // Its Delete button is gone with it.
+    catch (err) { setNote({ ok: false, text: errorText(err, 'Could not delete.') }); setDeleting(null); return; }
+    setNote({ ok: true, text: 'Sequence deleted.' });
+    // Its Delete button is gone once the list reloads, so focus moves on then.
+    await load().catch((err) => setLoadError(`Your change was saved, but the list could not be refreshed. ${errorText(err, '')}`.trim()));
+    setDeleting(null);
     opener.current = null;
     setFocusTarget({ kind: 'closed' });
-    reload();
   }
 
   const atMax = !!draft && !!data && draft.steps.length >= data.maxSteps;
@@ -178,8 +185,8 @@ function Body() {
                 </div>
                 {data.allowed && (
                   <div className="flex gap-2">
-                    <button className={btn} onClick={() => openDraft({ id: s.id, name: s.name, triggerIntent: s.triggerIntent, triggerKeywords: s.triggerKeywords, steps: s.steps, isActive: s.isActive })}>Edit</button>
-                    <button className={`${btn} text-red-700 border-red-200`} onClick={() => remove(s)}>Delete</button>
+                    <button className={btn} aria-label={`Edit ${s.name}`} onClick={() => openDraft({ id: s.id, name: s.name, triggerIntent: s.triggerIntent, triggerKeywords: s.triggerKeywords, steps: s.steps, isActive: s.isActive })}>Edit</button>
+                    <button className={`${btn} text-red-700 border-red-200 aria-disabled:opacity-60`} aria-disabled={!!deleting} aria-label={deleting === s.id ? `Deleting ${s.name}` : `Delete ${s.name}`} onClick={() => remove(s)}>{deleting === s.id ? 'Deleting…' : 'Delete'}</button>
                   </div>
                 )}
               </li>
