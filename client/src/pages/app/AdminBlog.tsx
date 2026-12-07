@@ -7,7 +7,7 @@ import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
-import LiveNote, { LiveText } from '../../components/LiveNote';
+import LiveNote, { LiveText, type Note } from '../../components/LiveNote';
 import { focusFirst, focusLost } from '../../lib/focus';
 
 export interface AdminPost {
@@ -36,13 +36,25 @@ function ListBody() {
     .then((r) => { setPosts(r.posts); setLoadError(null); })
     .catch((err) => setLoadError(errorText(err, 'Could not load the blog posts.')));
   useEffect(() => { load(); }, []);
+  // After a delete the editor (and its focused Delete button) is gone and focus fell to the page
+  // body. The editor passes { deleted: true } in the history state: focus the list heading and
+  // say "Post deleted." (set after mount, so the live region already on the page announces it).
+  const [note, setNote] = useState<Note>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if ((history.state as { deleted?: boolean } | null)?.deleted !== true) return;
+    history.replaceState(null, ''); // a reload or Back must not say it again
+    headingRef.current?.focus();
+    setNote({ ok: true, text: 'Post deleted.' });
+  }, []);
   return (
     <div className="space-y-5">
       <AdminTabs active="blog" />
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-bold text-gray-900">Blog posts</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none">Blog posts</h1>
         <Link href="/app/admin/blog/new" className="btn-primary text-sm px-4 py-2">New post</Link>
       </div>
+      <LiveNote note={note} className="p-3 rounded-lg text-sm" />
       {posts === null ? (loadError ? <LoadError message={loadError} onRetry={() => { setLoadError(null); load(); }} /> : <p className="text-gray-500">Loading…</p>) : posts.length === 0 ? (
         <p className="bg-white rounded-xl border border-gray-200 p-6 text-gray-600">No posts yet.</p>
       ) : (
@@ -174,7 +186,7 @@ function EditBody() {
     setBusy('delete'); setMsg(null);
     try { await api(`/api/v1/admin/blog/${post!.id}`, { method: 'DELETE' }); }
     catch (e) { setMsg({ ok: false, text: errorText(e, 'Could not delete the post.') }); setBusy(''); return; }
-    navigate('/app/admin/blog');
+    navigate('/app/admin/blog', { state: { deleted: true } });
   }
 
   const btn = 'px-3 py-1.5 rounded-md border border-gray-200 bg-white text-sm hover:border-gray-300 disabled:opacity-50 aria-disabled:opacity-50';

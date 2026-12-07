@@ -14,5 +14,5 @@ test('a failed delete shows a message and stays on the post', () => {
 });
 
 test('the post list opens only after a successful delete', () => {
-  assert.ok(remove.indexOf('catch (e)') < remove.indexOf("navigate('/app/admin/blog')"));
+  assert.ok(remove.indexOf('catch (e)') < remove.indexOf("navigate('/app/admin/blog'"));
 });
