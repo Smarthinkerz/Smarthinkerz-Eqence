@@ -43,10 +43,14 @@ export default function ResetPassword() {
           : (
             <form onSubmit={submit} className="space-y-4">
               <LiveText text={state === 'error' && error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
-              <input type="password" aria-label="New password" minLength={10} required autoComplete="new-password"
-                value={password} onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
-              <button className="w-full btn-primary aria-disabled:opacity-60" aria-disabled={state === 'busy'}>Save password</button>
+              <div>
+                <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-1">New password</label>
+                <input id="new-password" type="password" minLength={10} required autoComplete="new-password" aria-describedby="new-password-hint"
+                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none" />
+                <p id="new-password-hint" className="text-xs text-gray-500 mt-1">At least 10 characters.</p>
+              </div>
+              <button className="w-full btn-primary aria-disabled:opacity-60" aria-disabled={state === 'busy'}>{state === 'busy' ? 'Saving…' : 'Save password'}</button>
             </form>
           )}
       </div>
