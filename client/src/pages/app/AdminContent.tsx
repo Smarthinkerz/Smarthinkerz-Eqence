@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { translations, useI18n } from '../../contexts/I18nContext';
 import MarkdownEditor from '../../components/MarkdownEditor';
-import { api, API_URL } from '../../lib/api';
+import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
@@ -35,6 +35,8 @@ function Body() {
   const [saved, setSaved] = useState<Record<string, string>>({});   // key|lang -> value in the database
   const [draft, setDraft] = useState<Record<string, string>>({});   // key|lang -> value being edited
   const [busy, setBusy] = useState(false);
+  // The field whose photo is uploading. Save waits for it, so a save never misses the new photo.
+  const [uploading, setUploading] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // False until the saved text has loaded: a failed load must not show empty fields that look like
@@ -53,7 +55,7 @@ function Body() {
   async function save() {
     // aria-disabled, not disabled: a disabled button drops keyboard focus (also when the
     // last change is saved and the button turns into "No changes").
-    if (busy || changed.length === 0) return;
+    if (busy || uploading || changed.length === 0) return;
     setBusy(true); setMsg(null);
     try {
       const values = Object.fromEntries(changed.map((k) => [k, (draft[`${k}|${lang}`] ?? '').trim() || null]));
@@ -64,6 +66,20 @@ function Body() {
     } catch (e) {
       setMsg({ ok: false, text: errorText(e, 'Save failed') });
     } finally { setBusy(false); }
+  }
+
+  async function upload(id: string, file: File) {
+    if (uploading || busy) return;
+    setUploading(id); setMsg(null);
+    try {
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch(`${API_URL}/api/v1/admin/media`, { method: 'POST', credentials: 'include', body: fd });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || typeof j.url !== 'string') throw new ApiError(j.error || `Upload failed (${res.status})`, res.status);
+      setDraft((d) => ({ ...d, [id]: j.url }));
+      setMsg({ ok: true, text: 'Photo uploaded. Save to show it on the live site.' });
+    } catch (e) { setMsg({ ok: false, text: errorText(e, 'Upload failed. Check the connection and try again.') }); }
+    finally { setUploading(null); }
   }
 
   const rtl = lang === 'ar';
@@ -86,8 +102,8 @@ function Body() {
         </div>
         <div className="flex items-center gap-3">
           <LiveNote note={msg} inline className="text-sm" />
-          <button onClick={save} aria-disabled={busy || changed.length === 0} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50">
-            {busy ? 'Saving…' : changed.length ? `Save ${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes'}
+          <button onClick={save} aria-disabled={busy || !!uploading || changed.length === 0} className="btn-primary text-sm px-4 py-2 aria-disabled:opacity-50">
+            {busy ? 'Saving…' : uploading ? 'Uploading photo…' : changed.length ? `Save ${changed.length} change${changed.length === 1 ? '' : 's'}` : 'No changes'}
           </button>
         </div>
       </div>
@@ -133,15 +149,11 @@ function Body() {
                   {k.endsWith('.image') && (
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       {v && <img src={v} alt="" className="h-16 w-28 rounded object-cover" />}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="text-xs" aria-label={`Upload a new image for ${k}`} onChange={async (e) => {
-                        const f = e.target.files?.[0]; e.target.value = '';
-                        if (!f) return;
-                        const fd = new FormData(); fd.append('file', f);
-                        const res = await fetch(`${API_URL}/api/v1/admin/media`, { method: 'POST', credentials: 'include', body: fd });
-                        const j = await res.json().catch(() => ({}));
-                        if (res.ok) setDraft((d) => ({ ...d, [id]: j.url })); else setMsg({ ok: false, text: j.error || 'Upload failed' });
-                      }} />
-                      <span className="text-xs text-gray-500">Banner photo, PNG/JPEG/WebP up to 4 MB, wide (e.g. 1920×600).</span>
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="text-xs aria-disabled:opacity-50" aria-label={`Upload a new image for ${k}`}
+                        aria-disabled={!!uploading || busy} aria-describedby={`${id}-upload`} onClick={(e) => { if (uploading || busy) e.preventDefault(); }}
+                        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(id, f); }} />
+                      {uploading === id && <span className="text-xs text-gray-700">Uploading…</span>}
+                      <span id={`${id}-upload`} className="text-xs text-gray-500">Banner photo, PNG/JPEG/WebP up to 4 MB, wide (e.g. 1920×600).</span>
                     </div>
                   )}
                   {saved[id] && <button className="mt-1 text-xs text-gray-500 hover:text-gray-800" onClick={() => setDraft({ ...draft, [id]: '' })}>Reset to default</button>}
