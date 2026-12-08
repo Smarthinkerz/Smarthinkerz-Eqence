@@ -26,7 +26,7 @@ test('every function that starts a request ignores presses while busy', () => {
     const guard = body.search(/if \(busy\) return/);
     assert.ok(guard > 0 && guard < body.indexOf('setBusy('), `AdminBlog ${name}`);
   }
-  assert.match(content, /if \(busy \|\| changed\.length === 0\) return;\n\s*setBusy\(true\)/);
+  assert.match(content, /if \(busy \|\| uploading \|\| changed\.length === 0\) return;\n\s*setBusy\(true\)/);
   assert.match(login, /e\.preventDefault\(\);\n\s*if \(busy\) return;[^\n]*\n\s*setBusy\(true\)/);
 });
 
@@ -35,7 +35,7 @@ test('busy controls still look unavailable', () => {
   assert.equal((blog.match(/className=\{btn\} aria-disabled=\{!!busy\}/g) ?? []).length, 8);
   assert.match(blog, /btn-primary text-sm px-4 py-2 aria-disabled:opacity-50" aria-disabled=\{!!busy\}/);
   assert.match(blog, /aria-disabled=\{!!busy\}\n\s*className="[^"]*aria-disabled:opacity-50">/);
-  assert.match(content, /aria-disabled=\{busy \|\| changed\.length === 0\} className="[^"]*aria-disabled:opacity-50"/);
+  assert.match(content, /aria-disabled=\{busy \|\| !!uploading \|\| changed\.length === 0\} className="[^"]*aria-disabled:opacity-50"/);
   assert.match(login, /type="submit" aria-disabled=\{busy\} className="[^"]*aria-disabled:opacity-60"/);
 });
 
