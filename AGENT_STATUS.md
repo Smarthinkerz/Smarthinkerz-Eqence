@@ -17,7 +17,8 @@ Started 2026-12-09 02:37 Muscat (UTC+4), finished 2026-12-09 02:50 Muscat. Statu
      text, so unsaved edits in the other two languages, and anything typed during the save, were silently lost.
   2. Blog editor Save replaced the post with the saved copy, undoing text typed during the save; a new post was also
      loaded again after its first save with the same effect.
-  Account page checked: its forms send and clear their own fields only; no stale merge found.
+  Account page checked: the view as switch writes over a snapshot, but nothing else edits that state; password
+  fields are cleared on purpose after a change. No fix needed.
 - GitHub Actions still does not start jobs ("account is locked due to a billing issue").
 
 ### Fixed and merged (merge commit, code only, admin pages)
