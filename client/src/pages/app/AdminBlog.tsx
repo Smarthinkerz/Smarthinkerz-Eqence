@@ -120,7 +120,9 @@ function EditBody() {
       {loadError ? <LoadError message={loadError} onRetry={notFound ? undefined : loadPost} /> : <p className="text-gray-500">{isNew ? '' : 'Loading…'}</p>}
     </div>
   );
-  const set = (k: keyof AdminPost, v: string) => setPost({ ...post, [k]: v });
+  // Updates take the latest post, not the one this render saw: an AI request, translation or
+  // upload can run for minutes while the admin keeps typing, and its result must not undo that.
+  const set = (k: keyof AdminPost, v: string) => setPost((p) => p && { ...p, [k]: v });
 
   async function save(status?: 'draft' | 'published') {
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
@@ -151,7 +153,7 @@ function EditBody() {
       const res = await fetch(`${API_URL}/api/v1/admin/media`, { method: 'POST', credentials: 'include', body: fd });
       const j = await res.json();
       if (!res.ok) throw new ApiError(j.error || `Upload failed (${res.status})`, res.status);
-      setPost({ ...post!, coverUrl: j.url });
+      setPost((p) => p && { ...p, coverUrl: j.url });
     } catch (e) { setMsg({ ok: false, text: errorText(e, 'Upload failed') }); }
     finally { setBusy(''); }
   }
@@ -174,7 +176,7 @@ function EditBody() {
     try {
       const run = (text: string) => text.trim() ? api<{ text: string }>('/api/v1/admin/blog-ai', { method: 'POST', body: { action: 'translate_ar', text } }).then((r) => r.text) : Promise.resolve('');
       const [ta, xa, ba] = await Promise.all([run(t), run(x), run(b)]);
-      setPost({ ...post!, titleAr: ta, excerptAr: xa, bodyAr: ba });
+      setPost((p) => p && { ...p, titleAr: ta, excerptAr: xa, bodyAr: ba });
       setMsg({ ok: true, text: 'Arabic fields filled from the English. Review them, then save.' });
     } catch (e) { setMsg({ ok: false, text: errorText(e, 'Translation failed') }); }
     finally { setBusy(''); }
@@ -263,10 +265,10 @@ function EditBody() {
                   <option value="long">Long, up to 3,500 words</option>
                 </select>
               </span>
-              <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('excerpt', post.bodyEn ?? ''); if (t) setPost({ ...post, excerptEn: t }); }}>Write excerpt</button>
+              <button className={btn} aria-disabled={!!busy} onClick={async () => { const t = await ai('excerpt', post.bodyEn ?? ''); if (t) setPost((p) => p && { ...p, excerptEn: t }); }}>Write excerpt</button>
               <button className={btn} aria-disabled={!!busy} onClick={async () => {
                 const t = await ai('seo', post.bodyEn ?? ''); if (!t) return;
-                setPost({ ...post, metaTitle: t.match(/META TITLE:\s*(.+)/)?.[1]?.trim().slice(0, 70) ?? post.metaTitle, metaDescription: t.match(/META DESCRIPTION:\s*(.+)/)?.[1]?.trim().slice(0, 170) ?? post.metaDescription });
+                setPost((p) => p && { ...p, metaTitle: t.match(/META TITLE:\s*(.+)/)?.[1]?.trim().slice(0, 70) ?? p.metaTitle, metaDescription: t.match(/META DESCRIPTION:\s*(.+)/)?.[1]?.trim().slice(0, 170) ?? p.metaDescription });
               }}>SEO fields</button>
               <button className={btn} disabled={!(post.bodyEn ?? '').trim()} aria-disabled={!!busy} onClick={async () => { const t = await ai('improve', post.bodyEn ?? ''); if (t) setAiOut(t); }}>Improve body</button>
             </div>
@@ -277,8 +279,8 @@ function EditBody() {
               <div className="space-y-2">
                 <textarea aria-label="AI draft" className={`${input} font-mono`} rows={10} value={aiOut} onChange={(e) => setAiOut(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
-                  <button className={btn} onClick={() => setPost({ ...post, bodyEn: aiOut })}>Use as English body</button>
-                  <button className={btn} onClick={() => setPost({ ...post, titleEn: aiOut.split('\n')[0].replace(/^\s*(\d+[.)]|#+|[-*])\s*/, '').replace(/\*\*/g, '').trim() })}>Use first line as title</button>
+                  <button className={btn} onClick={() => setPost((p) => p && { ...p, bodyEn: aiOut })}>Use as English body</button>
+                  <button className={btn} onClick={() => setPost((p) => p && { ...p, titleEn: aiOut.split('\n')[0].replace(/^\s*(\d+[.)]|#+|[-*])\s*/, '').replace(/\*\*/g, '').trim() })}>Use first line as title</button>
                   <button className={btn} onClick={() => setAiOut('')}>Clear</button>
                 </div>
                 <p className="text-xs text-gray-500">AI text is a draft. Check facts before publishing.</p>
