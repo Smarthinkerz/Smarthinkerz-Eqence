@@ -41,15 +41,20 @@ function Body({ me }: { me: Me }) {
     .catch((err) => setSessError(errorText(err, 'Could not load where you are signed in.')));
   useEffect(() => { loadSessions(); }, []);
 
+  // Which sign out runs: only that button says so, and further presses are ignored until it ends.
+  const [revoking, setRevoking] = useState<'others' | 'all' | null>(null);
   async function revoke(scope: 'others' | 'all') {
+    if (revoking) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     if (scope === 'all' && !confirm('Sign out everywhere, including this device?')) return;
+    setRevoking(scope); setSessNote(null);
     try {
       const r = await api<{ revoked: number }>('/api/v1/me/sessions/revoke', { method: 'POST', body: { scope } });
       if (scope === 'all') { navigate('/app/sign-in'); return; }
       setSessNote({ ok: true, text: r.revoked ? `Signed out ${r.revoked} other device${r.revoked === 1 ? '' : 's'}.` : 'No other devices were signed in.' });
-    } catch (e) { setSessNote({ ok: false, text: errorText(e, 'Could not sign out.') }); return; }
+    } catch (e) { setSessNote({ ok: false, text: errorText(e, 'Could not sign out.') }); setRevoking(null); return; }
     // Outside the try: a failed reload must not read as a failed sign out.
     await loadSessions();
+    setRevoking(null);
   }
 
   return (
@@ -69,8 +74,8 @@ function Body({ me }: { me: Me }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-gray-900">Where you are signed in</h2>
           <div className="flex gap-2">
-            <button className={btn} onClick={() => revoke('others')}>Sign out other devices</button>
-            <button className={`${btn} text-red-700 border-red-200`} onClick={() => revoke('all')}>Sign out everywhere</button>
+            <button className={`${btn} aria-disabled:opacity-50`} aria-disabled={!!revoking} onClick={() => revoke('others')}>{revoking === 'others' ? 'Signing out…' : 'Sign out other devices'}</button>
+            <button className={`${btn} text-red-700 border-red-200 aria-disabled:opacity-50`} aria-disabled={!!revoking} onClick={() => revoke('all')}>{revoking === 'all' ? 'Signing out…' : 'Sign out everywhere'}</button>
           </div>
         </div>
         <Notice note={sessNote} />
@@ -98,6 +103,8 @@ function ViewAs() {
   const [state, setState] = useState<{ current: string; options: string[] } | null>(null);
   const [note, setNote] = useState<Note>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // The plan being switched to: only that button says so, and other presses wait for it.
+  const [switching, setSwitching] = useState<string | null>(null);
   const loadState = () => {
     setLoadError(null);
     api<{ current: string; options: string[] }>('/api/v1/me/view-as').then(setState)
@@ -116,15 +123,17 @@ function ViewAs() {
       <p className="text-sm text-gray-600 mt-1">Super user only. Changes what this account is shown and allowed (reply allowance, Auto-DM). It never creates a subscription or a charge.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {state.options.map((o) => (
-          <button key={o} aria-pressed={state.current === o}
-            className={`px-3 py-1.5 rounded-md text-sm border ${state.current === o ? 'bg-[#C41E3A] text-white border-[#C41E3A]' : 'border-gray-200 text-gray-700 hover:border-gray-300'}`}
+          <button key={o} aria-pressed={state.current === o} aria-disabled={!!switching}
+            className={`px-3 py-1.5 rounded-md text-sm border aria-disabled:opacity-60 ${state.current === o ? 'bg-[#C41E3A] text-white border-[#C41E3A]' : 'border-gray-200 text-gray-700 hover:border-gray-300'}`}
             onClick={async () => {
+              if (switching) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
+              setSwitching(o); setNote(null);
               try {
                 const r = await api<{ current: string }>('/api/v1/me/view-as', { method: 'PUT', body: { plan: o } });
                 setState({ ...state, current: r.current });
                 setNote({ ok: true, text: `Now viewing the product as: ${label(r.current)}.` });
-              } catch (e) { setNote({ ok: false, text: errorText(e, 'Could not switch.') }); }
-            }}>{label(o)}</button>
+              } catch (e) { setNote({ ok: false, text: errorText(e, 'Could not switch.') }); } finally { setSwitching(null); }
+            }}>{switching === o ? 'Switching…' : label(o)}</button>
         ))}
       </div>
       <Notice note={note} />
