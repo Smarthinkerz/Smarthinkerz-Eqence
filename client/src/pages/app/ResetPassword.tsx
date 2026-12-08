@@ -38,7 +38,7 @@ export default function ResetPassword() {
         <div role="status" className={state === 'done' ? 'text-gray-700' : 'sr-only'}>
           {state === 'done' && <>Your password is changed. <Link ref={signInLink} href="/app/sign-in" className="text-[#C41E3A] hover:underline">Sign in</Link></>}
         </div>
-        {!token ? <p className="text-gray-600">This link is missing its token. Request a new reset email from the sign-in page.</p>
+        {!token ? <p className="text-gray-600">This link is missing its token. Request a new reset email from the sign in page.</p>
           : state === 'done' ? null
           : (
             <form onSubmit={submit} className="space-y-4">

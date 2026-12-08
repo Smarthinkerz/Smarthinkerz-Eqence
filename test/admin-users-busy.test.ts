@@ -28,6 +28,6 @@ test('row buttons are aria-disabled while a change runs and never natively disab
 test('the pressed button says what is happening', () => {
   assert.match(s, /\{busyRole \? 'Updating role…' : 'Make user'\}/);
   assert.match(s, /\{busyRole \? 'Updating role…' : 'Make admin'\}/);
-  assert.match(s, /\{busyAccess \? 'Enabling…' : 'Re-enable'\}/);
+  assert.match(s, /\{busyAccess \? 'Enabling…' : 'Enable'\}/);
   assert.match(s, /\{busyAccess \? 'Disabling…' : 'Disable'\}/);
 });

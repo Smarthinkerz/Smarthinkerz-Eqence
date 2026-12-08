@@ -108,7 +108,7 @@ function Body() {
       {loadError && <LoadError message={loadError} onRetry={firstLoad} />}
       <section className="bg-white rounded-xl border border-gray-200 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 ref={pageHeading} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Auto-DM sequences</h1>
+          <h1 ref={pageHeading} tabIndex={-1} className="text-lg font-bold text-gray-900 outline-none rounded focus-visible:ring-2 focus-visible:ring-[#C41E3A]/40">Auto DM sequences</h1>
           {data.allowed && !draft && data.sequences.length < data.maxSequences && <button ref={newButton} className="btn-primary text-sm px-4 py-2" onClick={() => openDraft(blank())}>New sequence</button>}
         </div>
         <p className="text-sm text-gray-600 mt-1">Plan a series of private messages for customers who show buying intent: when it starts, and what is sent after each delay.</p>
@@ -119,7 +119,7 @@ function Body() {
         )}
         {!data.allowed && (
           <p className="mt-3 rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm text-gray-700">
-            Auto-DM sequences are included from the <b>{data.minPlan ?? 'next'}</b> plan up. <Link href="/app/billing" className="text-[#C41E3A] underline">See plans</Link>
+            Auto DM sequences are included from the <b>{data.minPlan ?? 'next'}</b> plan up. <Link href="/app/billing" className="text-[#C41E3A] underline">See plans</Link>
           </p>
         )}
         <LiveNote note={note} className="mt-3 p-3 rounded-lg text-sm" />

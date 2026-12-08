@@ -27,7 +27,7 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
     <form onSubmit={submit} className="space-y-3">
       <LiveText text={error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
       <label htmlFor="tfa-step-code" className="block text-sm font-medium text-gray-700">
-        {backup ? 'Backup code' : '6-digit code from your authenticator app'}
+        {backup ? 'Backup code' : 'The six digit code from your authenticator app'}
       </label>
       <input id="tfa-step-code" autoFocus required inputMode={backup ? 'text' : 'numeric'} autoComplete="one-time-code"
         className={`${input} ${backup ? '' : 'tracking-widest text-center'}`} maxLength={backup ? 40 : 7} value={code} onChange={(e) => setCode(e.target.value)} />

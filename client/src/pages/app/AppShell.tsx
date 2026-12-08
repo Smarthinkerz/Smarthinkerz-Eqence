@@ -11,7 +11,7 @@ const nav = [
   { href: '/app/customers', label: 'Customers' },
   { href: '/app/connections', label: 'Connections' },
   { href: '/app/brand-voice', label: 'Brand voice' },
-  { href: '/app/sequences', label: 'Auto-DM' },
+  { href: '/app/sequences', label: 'Auto DM' },
   { href: '/app/billing', label: 'Billing' },
   { href: '/app/account', label: 'Account' },
 ];
