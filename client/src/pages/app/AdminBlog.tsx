@@ -5,6 +5,7 @@ import { Link, useRoute, useLocation } from 'wouter';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
+import { keepTypedDuringSave } from '../../lib/keepTyped';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import LiveNote, { LiveText, type Note } from '../../components/LiveNote';
@@ -103,7 +104,14 @@ function EditBody() {
     api<{ post: AdminPost }>(`/api/v1/admin/blog/${params.id}`).then((r) => setPost(r.post))
       .catch((err) => { setNotFound(isNotFound(err)); setLoadError(isNotFound(err) ? 'This post was not found.' : errorText(err, 'Could not load this post.')); });
   };
-  useEffect(loadPost, [params?.id, isNew]);
+  // A new post gets its id after the first save; the editor already holds it, so loading it
+  // again would only replace anything typed since.
+  // Runs only when the address changes, like before.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!(post && post.id === params?.id)) loadPost(); }, [params?.id, isNew]);
+  // The post as last rendered, read after an await (the render's own `post` is a snapshot).
+  const latestPost = useRef(post);
+  latestPost.current = post;
   // Unpublish removes its own button once the post is a draft, and focus fell to the page
   // body. After a save re-renders the buttons, a lost focus moves to Publish instead.
   const publishRef = useRef<HTMLButtonElement>(null);
@@ -138,8 +146,13 @@ function EditBody() {
         ? await api<{ post: AdminPost }>('/api/v1/admin/blog', { method: 'POST', body })
         : await api<{ post: AdminPost }>(`/api/v1/admin/blog/${post!.id}`, { method: 'PATCH', body });
       refocus.current = true;
-      setPost(r.post);
-      setMsg({ ok: true, text: r.post.status === 'published' ? 'Saved and published.' : 'Saved as draft.' });
+      // Text typed while the save ran stays in the editor (unsaved) instead of being replaced.
+      const sent: Partial<AdminPost> = { ...body };
+      delete sent.status; // the status buttons are not typed into
+      const typed = latestPost.current ? keepTypedDuringSave(latestPost.current, sent, r.post).pending : false;
+      setPost((p) => p && keepTypedDuringSave(p, sent, r.post).value);
+      const done = r.post.status === 'published' ? 'Saved and published.' : 'Saved as draft.';
+      setMsg({ ok: true, text: typed ? `${done} Text typed during the save is not saved yet.` : done });
       if (isNew) navigate(`/app/admin/blog/${r.post.id}`, { replace: true });
     } catch (e) { setMsg({ ok: false, text: errorText(e, 'Save failed') }); }
     finally { setBusy(''); }

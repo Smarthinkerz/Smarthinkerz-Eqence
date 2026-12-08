@@ -17,7 +17,7 @@ test('after a save re-renders the buttons, lost focus moves to Publish', () => {
   // Only a successful save asks for it, so loading the page never moves focus.
   const flag = save.indexOf('refocus.current = true');
   assert.ok(flag > save.indexOf('try {') && flag < save.indexOf('catch (e)'));
-  assert.ok(flag < save.indexOf('setPost(r.post)'));
+  assert.ok(flag < save.indexOf('setPost((p) => p && keepTypedDuringSave('));
 });
 
 test('the focus effect runs before the page can return early', () => {
