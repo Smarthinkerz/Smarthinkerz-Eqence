@@ -5,6 +5,7 @@ import { translations, useI18n } from '../../contexts/I18nContext';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { draftAfterSave } from '../../lib/siteText';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
@@ -43,9 +44,12 @@ function Body() {
   // nothing is saved.
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const load = () => api<{ rows: { key: string; lang: string; value: string }[] }>('/api/v1/admin/content').then(({ rows }) => {
+  const fetchSaved = () => api<{ rows: { key: string; lang: string; value: string }[] }>('/api/v1/admin/content').then(({ rows }) => {
     const m: Record<string, string> = {};
     for (const r of rows) m[`${r.key}|${r.lang}`] = r.value;
+    return m;
+  });
+  const load = () => fetchSaved().then((m) => {
     setSaved(m); setDraft(m); setLoaded(true); setLoadError(null);
   }).catch((err) => setLoadError(errorText(err, 'Could not load the site text.')));
   useEffect(() => { load(); }, []);
@@ -59,8 +63,14 @@ function Body() {
     setBusy(true); setMsg(null);
     try {
       const values = Object.fromEntries(changed.map((k) => [k, (draft[`${k}|${lang}`] ?? '').trim() || null]));
+      // Only this language is sent: keep the unsaved edits in the other languages, and anything
+      // typed while the save runs.
+      const sent = Object.fromEntries(changed.map((k) => [`${k}|${lang}`, draft[`${k}|${lang}`] ?? '']));
+      const prevSaved = saved;
       await api('/api/v1/admin/content', { method: 'PUT', body: { lang, values } });
-      await load();
+      const next = await fetchSaved();
+      setSaved(next);
+      setDraft((d) => draftAfterSave(d, sent, prevSaved, next));
       reloadContent();
       setMsg({ ok: true, text: `Saved ${changed.length} change${changed.length === 1 ? '' : 's'}. The live site shows them within a minute.` });
     } catch (e) {
@@ -143,7 +153,7 @@ function Body() {
                   ) : (
                     <Field id={id} dir={rtl ? 'rtl' : 'ltr'} value={v} placeholder={def} maxLength={5000}
                       {...(long ? { rows: 2 } : {})}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft({ ...draft, [id]: e.target.value })}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft((d) => ({ ...d, [id]: e.target.value }))}
                       className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none placeholder:text-gray-400" />
                   )}
                   {k.endsWith('.image') && (
@@ -156,7 +166,7 @@ function Body() {
                       <span id={`${id}-upload`} className="text-xs text-gray-500">Banner photo, PNG/JPEG/WebP up to 4 MB, wide (e.g. 1920×600).</span>
                     </div>
                   )}
-                  {saved[id] && <button className="mt-1 text-xs text-gray-500 hover:text-gray-800" onClick={() => setDraft({ ...draft, [id]: '' })}>Reset to default</button>}
+                  {saved[id] && <button className="mt-1 text-xs text-gray-500 hover:text-gray-800" onClick={() => setDraft((d) => ({ ...d, [id]: '' }))}>Reset to default</button>}
                 </div>
               );
             })}
