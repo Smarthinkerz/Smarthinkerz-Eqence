@@ -64,7 +64,7 @@ function Body({ me }: { me: Me }) {
         <dl className="mt-3 grid grid-cols-[8rem_minmax(0,1fr)] gap-y-1 text-sm wrap-anywhere">
           <dt className="text-gray-500">Name</dt><dd className="text-gray-900">{me.user.name}</dd>
           <dt className="text-gray-500">Email</dt><dd className="text-gray-900">{me.user.email}{me.user.emailVerified ? '' : ' (not confirmed)'}</dd>
-          <dt className="text-gray-500">Two-factor</dt><dd className="text-gray-900">{me.user.twoFactorEnabled ? 'On' : 'Off'}</dd>
+          <dt className="text-gray-500">Two factor sign in</dt><dd className="text-gray-900">{me.user.twoFactorEnabled ? 'On' : 'Off'}</dd>
         </dl>
       </section>
 
@@ -120,7 +120,7 @@ function ViewAs() {
   return (
     <section className={card}>
       <h2 className="font-semibold text-gray-900">View the product as a plan</h2>
-      <p className="text-sm text-gray-600 mt-1">Super user only. Changes what this account is shown and allowed (reply allowance, Auto-DM). It never creates a subscription or a charge.</p>
+      <p className="text-sm text-gray-600 mt-1">Super user only. Changes what this account is shown and allowed (reply allowance, Auto DM). It never creates a subscription or a charge.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {state.options.map((o) => (
           <button key={o} aria-pressed={state.current === o} aria-disabled={!!switching}

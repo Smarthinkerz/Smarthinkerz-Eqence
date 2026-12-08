@@ -98,7 +98,7 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
                             ? <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { role: 'user' }, 'Remove the admin role from this account?', 'is now a regular user.')}>{busyRole ? 'Updating role…' : 'Make user'}</button>
                             : <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { role: 'admin' }, 'Make this account an admin?', 'is now an admin.')}>{busyRole ? 'Updating role…' : 'Make admin'}</button>)}
                           {u.disabled
-                            ? <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { disabled: false }, 'Let this account sign in again?', 'can sign in again.')}>{busyAccess ? 'Enabling…' : 'Re-enable'}</button>
+                            ? <button className={btn} aria-disabled={!!rowBusy} onClick={() => change(u, { disabled: false }, 'Let this account sign in again?', 'can sign in again.')}>{busyAccess ? 'Enabling…' : 'Enable'}</button>
                             : <button className={`${btn} text-red-700 border-red-200`} aria-disabled={!!rowBusy} onClick={() => change(u, { disabled: true }, 'Disable this account and sign it out everywhere?', 'is disabled and signed out.')}>{busyAccess ? 'Disabling…' : 'Disable'}</button>}
                         </div>
                       )}

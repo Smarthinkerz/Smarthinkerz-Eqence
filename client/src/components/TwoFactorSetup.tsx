@@ -55,7 +55,7 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
   return (
     <div className="max-w-xl bg-white rounded-xl border border-gray-200 p-6 space-y-5">
       <div>
-        <h1 className="text-lg font-bold text-gray-900">Set up two-factor sign-in</h1>
+        <h1 className="text-lg font-bold text-gray-900">Set up two factor sign in</h1>
         <p className="text-sm text-gray-600 mt-1">Admin access needs a code from an authenticator app as well as your password. This takes about a minute and is only needed once.</p>
       </div>
       <LiveText text={error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
@@ -81,9 +81,9 @@ export default function TwoFactorSetup({ onDone }: { onDone: () => void }) {
             <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> I have saved my backup codes</label>
           </div>
           <form onSubmit={confirm} className="space-y-2">
-            <label htmlFor="tfa-code" className="block text-sm text-gray-700"><b>3.</b> Enter the 6-digit code from the app</label>
+            <label htmlFor="tfa-code" className="block text-sm text-gray-700"><b>3.</b> Enter the six digit code from the app</label>
             <input id="tfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required className={`${input} max-w-[10rem] tracking-widest text-center`} value={code} onChange={(e) => setCode(e.target.value)} />
-            <div><button className="btn-primary text-sm px-4 py-2 disabled:opacity-60 aria-disabled:opacity-60" disabled={!saved} aria-disabled={busy}>{busy ? 'Checking…' : 'Turn on two-factor'}</button></div>
+            <div><button className="btn-primary text-sm px-4 py-2 disabled:opacity-60 aria-disabled:opacity-60" disabled={!saved} aria-disabled={busy}>{busy ? 'Checking…' : 'Turn on two factor sign in'}</button></div>
           </form>
         </>
       )}
