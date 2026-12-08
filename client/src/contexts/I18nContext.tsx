@@ -89,7 +89,7 @@ export const translations: Record<string, Record<string, string>> = {
     'features.monitoring': 'Review import',
     'features.monitoring.desc': 'Connect your Judge.me account and your store\'s product reviews are imported and kept up to date.',
     'features.sentiment': 'Sentiment analysis',
-    'features.sentiment.desc': 'Every review is labelled positive, neutral, negative or mixed, in Arabic and English. Included with every account.',
+    'features.sentiment.desc': 'Every review is labeled positive, neutral, negative or mixed, in Arabic and English. Included with every account.',
     'features.autoresponse': 'AI reply drafts',
     'features.autoresponse.desc': 'One click drafts a reply in the customer\'s language. Nothing is posted until you approve it.',
     'features.analytics': 'Brand voice',
