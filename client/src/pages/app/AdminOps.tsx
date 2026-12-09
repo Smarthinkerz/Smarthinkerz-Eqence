@@ -2,6 +2,7 @@
 // Audit log (search and CSV export), Security (active sessions, IP bans, API keys)
 // and System (health monitor and failed-job replay).
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { latestRequest } from '../../lib/latest';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { deviceName } from './Account';
 import { AdminTabs } from './AdminBlog';
@@ -38,9 +39,14 @@ function AuditBody() {
   const [note, setNote] = useState<Note>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const load = useCallback(() => api<{ entries: AuditEntry[]; total: number }>(`/api/v1/admin/audit?q=${encodeURIComponent(q)}&page=${page}`)
-    .then((d) => { setData(d); setLoadError(null); })
-    .catch((err) => setLoadError(errorText(err, 'Could not load the audit log.'))), [q, page]);
+  // Search and paging can overlap; only the answer for the newest request is shown.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const t = latest.start();
+    return api<{ entries: AuditEntry[]; total: number }>(`/api/v1/admin/audit?q=${encodeURIComponent(q)}&page=${page}`)
+      .then((d) => { if (latest.isLatest(t)) { setData(d); setLoadError(null); } })
+      .catch((err) => { if (latest.isLatest(t)) setLoadError(errorText(err, 'Could not load the audit log.')); });
+  }, [q, page, latest]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   async function exportCsv() {

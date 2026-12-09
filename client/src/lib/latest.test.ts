@@ -30,3 +30,12 @@ test('separate pages keep separate counters', () => {
   const ta = a.start(); b.start(); b.start();
   assert.equal(a.isLatest(ta), true);
 });
+
+test('the admin audit log keeps only the newest search or page answer', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const src = readFileSync(join(import.meta.dirname, '..', 'pages', 'app', 'AdminOps.tsx'), 'utf8');
+  const audit = src.slice(src.indexOf('function AuditBody'), src.indexOf('async function exportCsv'));
+  assert.match(audit, /const t = latest\.start\(\)/);
+  assert.match(audit, /if \(latest\.isLatest\(t\)\) \{ setData\(d\)/);
+});
