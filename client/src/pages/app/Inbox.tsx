@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, type InteractionRow, type ReplyRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { latestRequest } from '../../lib/latest';
 import { failedReplyNotice } from '../../lib/replyStatus';
 import { focusFirst, focusLost } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
@@ -49,16 +50,24 @@ function InboxBody() {
   // Set when loading fails; the page then says so instead of staying on "Loading" or showing old rows as current.
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Filters change faster than the API answers: only the newest answer is shown.
+  const latest = useRef(latestRequest()).current;
   const load = useCallback(async () => {
+    const t = latest.start();
     const q = `?status=${filter}&channel=${channel}`;
-    const [r, u] = await Promise.all([
-      api<{ interactions: InteractionRow[] }>(`/api/v1/interactions${q}`),
-      api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage'),
-    ]);
-    setRows(r.interactions);
-    setUsage(u.aiActions);
-    setLoadError(null);
-  }, [filter, channel]);
+    try {
+      const [r, u] = await Promise.all([
+        api<{ interactions: InteractionRow[] }>(`/api/v1/interactions${q}`),
+        api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage'),
+      ]);
+      if (!latest.isLatest(t)) return;
+      setRows(r.interactions);
+      setUsage(u.aiActions);
+      setLoadError(null);
+    } catch (err) {
+      if (latest.isLatest(t)) throw err;
+    }
+  }, [filter, channel, latest]);
   const refresh = useCallback(() => load().catch((err) => setLoadError(errorText(err, 'Could not load your inbox.'))), [load]);
 
   useEffect(() => { refresh(); }, [refresh]);

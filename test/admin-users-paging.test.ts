@@ -18,7 +18,7 @@ test('page size matches the API limit', () => {
 
 test('the list request sends the page and reloads when it changes', () => {
   assert.match(s, /\/api\/v1\/admin\/users\?q=\$\{encodeURIComponent\(q\)\}&page=\$\{page\}`/);
-  assert.match(s, /\[q, page\]\);/);
+  assert.match(s, /\[q, page(, latest)?\]\);/);
 });
 
 test('a new search starts at the first page', () => {

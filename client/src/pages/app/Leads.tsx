@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { latestRequest } from '../../lib/latest';
 import LoadError from '../../components/LoadError';
 import { LiveText } from '../../components/LiveNote';
 import AppShell from './AppShell';
@@ -80,9 +81,14 @@ function Body() {
   useEffect(() => {
     if (checkFocus && focusLost()) focusFirst(filterButtons.current[stage]);
   }, [checkFocus, stage]);
-  const load = useCallback(() => api<Listing>(`/api/v1/leads?stage=${stage}`)
-    .then((d) => { setData(d); setLoadError(null); })
-    .catch((err) => setLoadError(errorText(err, 'Could not load your leads.'))), [stage]);
+  // The stage filter changes faster than the API answers: only the newest answer is shown.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const t = latest.start();
+    return api<Listing>(`/api/v1/leads?stage=${stage}`)
+      .then((d) => { if (latest.isLatest(t)) { setData(d); setLoadError(null); } })
+      .catch((err) => { if (latest.isLatest(t)) setLoadError(errorText(err, 'Could not load your leads.')); });
+  }, [stage, latest]);
   const retry = () => { setLoadError(null); load(); };
   useEffect(() => { load(); }, [load]);
 
