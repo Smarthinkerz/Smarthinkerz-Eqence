@@ -39,3 +39,29 @@ test('the admin audit log keeps only the newest search or page answer', async ()
   assert.match(audit, /const t = latest\.start\(\)/);
   assert.match(audit, /if \(latest\.isLatest\(t\)\) \{ setData\(d\)/);
 });
+
+test('onlyLatest drops writes from a load that is no longer the newest', async () => {
+  const { latestRequest, onlyLatest } = await import('./latest');
+  const latest = latestRequest();
+  const written: string[] = [];
+  let release!: () => void;
+  const slow = new Promise<void>((r) => { release = r; });
+  const first = onlyLatest(latest);
+  const firstDone = slow.then(() => 'old jobs').then(first((v: string) => { written.push(v); }));
+  const second = onlyLatest(latest);
+  await Promise.resolve('new jobs').then(second((v: string) => { written.push(v); }));
+  release();
+  await firstDone;
+  assert.deepEqual(written, ['new jobs']);
+});
+
+test('the admin security and system panels write only the newest load', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const src = readFileSync(join(import.meta.dirname, '..', 'pages', 'app', 'AdminOps.tsx'), 'utf8');
+  for (const name of ['function SecurityBody', 'function SystemBody']) {
+    const body = src.slice(src.indexOf(name), src.indexOf('useEffect(', src.indexOf(name)));
+    assert.match(body, /const keep = onlyLatest\(latest\)/);
+    assert.doesNotMatch(body, /\.then\(set[A-Z]/);
+  }
+});

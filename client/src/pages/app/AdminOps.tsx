@@ -2,7 +2,7 @@
 // Audit log (search and CSV export), Security (active sessions, IP bans, API keys)
 // and System (health monitor and failed-job replay).
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { latestRequest } from '../../lib/latest';
+import { latestRequest, onlyLatest } from '../../lib/latest';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { deviceName } from './Account';
 import { AdminTabs } from './AdminBlog';
@@ -140,12 +140,18 @@ function SecurityBody() {
 
   // Never rejects: a failed load is shown with Try again, so a reload after an action that
   // worked cannot turn that action's success message into a failure.
-  const load = useCallback(() => Promise.all([
-    api<{ sessions: AdminSession[] }>('/api/v1/admin/sessions').then((r) => setSessions(r.sessions)),
-    api<{ bans: Ban[]; yourIp: string }>('/api/v1/admin/bans').then(setBans),
-    api<{ keys: ApiKeyRow[] }>('/api/v1/admin/api-keys').then((r) => setKeys(r.keys)),
-  ]).then(() => setLoadError(null))
-    .catch((e) => setLoadError(errorText(e, 'Could not load sessions, bans and keys.'))), []);
+  // Only the newest load may write: a slow first load that answers after an action's reload
+  // would otherwise bring back a session, ban or key the action just removed.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const keep = onlyLatest(latest);
+    return Promise.all([
+      api<{ sessions: AdminSession[] }>('/api/v1/admin/sessions').then(keep((r) => setSessions(r.sessions))),
+      api<{ bans: Ban[]; yourIp: string }>('/api/v1/admin/bans').then(keep(setBans)),
+      api<{ keys: ApiKeyRow[] }>('/api/v1/admin/api-keys').then(keep((r) => setKeys(r.keys))),
+    ]).then(keep(() => setLoadError(null)))
+      .catch(keep((e: unknown) => setLoadError(errorText(e, 'Could not load sessions, bans and keys.'))));
+  }, [latest]);
   useEffect(() => { load(); }, [load]);
 
   // Ignores presses while another action runs, so a second Enter cannot create a second key
@@ -309,11 +315,17 @@ function SystemBody() {
   const jobsHeading = useRef<HTMLHeadingElement>(null);
   // Never rejects; a failed load (first or a 30 second refresh) is shown with Try again and
   // does not replace the result of a replay.
-  const load = useCallback(() => Promise.all([
-    api<System>('/api/v1/admin/system').then(setSys),
-    api<{ jobs: Job[] }>('/api/v1/admin/jobs').then((r) => setJobs(r.jobs)),
-  ]).then(() => setLoadError(null))
-    .catch((e) => setLoadError(errorText(e, 'Could not load the system status.'))), []);
+  // Only the newest load may write: a 30 second refresh that answers after a replay's reload
+  // would otherwise put the replayed job back in the list.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const keep = onlyLatest(latest);
+    return Promise.all([
+      api<System>('/api/v1/admin/system').then(keep(setSys)),
+      api<{ jobs: Job[] }>('/api/v1/admin/jobs').then(keep((r) => setJobs(r.jobs))),
+    ]).then(keep(() => setLoadError(null)))
+      .catch(keep((e: unknown) => setLoadError(errorText(e, 'Could not load the system status.'))));
+  }, [latest]);
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
 
   async function replay(body: { ids?: number[]; all?: boolean }) {

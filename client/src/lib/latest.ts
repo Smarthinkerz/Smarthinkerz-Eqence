@@ -9,3 +9,12 @@ export function latestRequest(): LatestRequest {
   let last = 0;
   return { start: () => ++last, isLatest: (ticket) => ticket === last };
 }
+
+// Wraps state setters for one load so they only run while that load is still the newest.
+// Usage: const keep = onlyLatest(latest); api(a).then(keep(setA)); api(b).then(keep(setB));
+export function onlyLatest(latest: LatestRequest) {
+  const ticket = latest.start();
+  return <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => {
+    if (latest.isLatest(ticket)) fn(...args);
+  };
+}
