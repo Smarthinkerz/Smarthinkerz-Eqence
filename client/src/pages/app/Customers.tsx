@@ -13,6 +13,7 @@ import { ago, intentLabel, ScoreBadge, stageLabel, StageSelect, type CustomerRow
 import { revealOnFocus } from '../../lib/revealOnFocus';
 import LiveNote from '../../components/LiveNote';
 import { focusFirst } from '../../lib/focus';
+import { customerForm, reloadCustomerForm, type CustomerForm } from '../../lib/customerForm';
 
 interface TimelineItem {
   id: string; source: string; channelType: string; subject: string | null; title: string | null; body: string; rating: number | null;
@@ -108,7 +109,12 @@ function Body() {
 
 function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: () => void }) {
   const [data, setData] = useState<{ customer: CustomerRow; timeline: TimelineItem[] } | null>(null);
-  const [form, setForm] = useState({ notes: '', tags: '', email: '', phone: '' });
+  const [form, setForm] = useState<CustomerForm>({ notes: '', tags: '', email: '', phone: '' });
+  // A reload (after a save or a stage change) merges into what is on screen: `base` is the last
+  // value known to be stored, so a field that differs from it is an unsaved edit and is kept.
+  const formNow = useRef(form);
+  formNow.current = form;
+  const base = useRef<CustomerForm | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -125,12 +131,18 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
 
   const load = useCallback(() => api<{ customer: CustomerRow; timeline: TimelineItem[] }>(`/api/v1/customers/${id}`).then((d) => {
     setData(d);
-    setForm({ notes: d.customer.notes ?? '', tags: d.customer.tags.join(', '), email: d.customer.email ?? '', phone: d.customer.phone ?? '' });
+    const stored = customerForm(d.customer);
+    const r = reloadCustomerForm(formNow.current, base.current, stored);
+    base.current = stored;
+    formNow.current = r.value;
+    setForm(r.value);
     setLoadError(null);
-  }).catch((err) => {
+    return r.pending;
+  }).catch((err): boolean => {
     // Only a 404 means the customer is gone; anything else is a failed load the merchant can retry.
     if (isNotFound(err)) setMissing(true);
     else setLoadError(errorText(err, 'Could not load this customer.'));
+    return false;
   }), [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -139,14 +151,16 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
     let saved = false;
+    const sent = form;
     try {
-      await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: form });
+      await api(`/api/v1/customers/${id}`, { method: 'PATCH', body: sent });
+      base.current = sent; // what was sent is now stored; text typed since stays an unsaved edit
       setNote({ ok: true, text: 'Saved.' });
       saved = true;
     } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); } finally { setBusy(false); }
     // Reload only after a save (a failed save keeps what the merchant typed), and outside the
     // try so a failed reload is not reported as a failed save.
-    if (saved) await load();
+    if (saved && await load()) setNote({ ok: true, text: 'Saved. Changes made during the save are not saved yet.' });
   }
 
   const back = <button className="text-sm text-[#C41E3A] hover:underline" onClick={onBack}>← All customers</button>;
