@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
-import { delayLabel } from '../../lib/sequences';
+import { afterSequenceSave, delayLabel } from '../../lib/sequences';
 import { focusFirst } from '../../lib/focus';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
@@ -27,6 +27,9 @@ export default function Sequences() {
 function Body() {
   const [data, setData] = useState<Listing | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The draft on screen now, read when a save returns (the closure still holds the one sent).
+  const draftNow = useRef<Draft | null>(null);
+  draftNow.current = draft;
   const [busy, setBusy] = useState(false);
   // The sequence being deleted (null when none): its Delete button says so and every other
   // Delete is aria-disabled until the list reloads.
@@ -66,11 +69,19 @@ function Body() {
     if (!draft) return;
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
+    const sent = draft;
     try {
-      const { id, ...body } = draft;
-      await api(id ? `/api/v1/sequences/${id}` : '/api/v1/sequences', { method: id ? 'PUT' : 'POST', body });
-      closeDraft();
-      setNote({ ok: true, text: 'Sequence saved.' });
+      const { id, ...body } = sent;
+      const res = await api<{ sequence?: { id: string } }>(id ? `/api/v1/sequences/${id}` : '/api/v1/sequences', { method: id ? 'PUT' : 'POST', body });
+      // Text typed while the save ran must not be thrown away by closing the form.
+      const next = afterSequenceSave(draftNow.current, sent, res?.sequence?.id ?? id);
+      if (next.close) {
+        closeDraft();
+        setNote({ ok: true, text: 'Sequence saved.' });
+      } else {
+        if (next.draft) setDraft(next.draft);
+        setNote({ ok: true, text: next.draft ? 'Sequence saved. Changes made during the save are not saved yet.' : 'Sequence saved.' });
+      }
     } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); return; } finally { setBusy(false); }
     // Outside the try: a failed reload must not read as a failed save.
     reload();
