@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { api } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
+import { latestRequest } from '../../lib/latest';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { channelLabel, sourceLabel } from './Inbox';
@@ -45,9 +46,14 @@ function Body() {
     focusFirst(document.getElementById(`cust-${id}`), listHeading.current);
   }, [openId]);
 
-  const load = useCallback(() => api<{ customers: CustomerRow[]; total: number; stages: string[] }>(`/api/v1/customers?q=${encodeURIComponent(q)}&stage=${stage}`)
-    .then((d) => { setData(d); setLoadError(null); })
-    .catch((err) => setLoadError(errorText(err, 'Could not load your customers.'))), [q, stage]);
+  // Search and stage change faster than the API answers: only the newest answer is shown.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const t = latest.start();
+    return api<{ customers: CustomerRow[]; total: number; stages: string[] }>(`/api/v1/customers?q=${encodeURIComponent(q)}&stage=${stage}`)
+      .then((d) => { if (latest.isLatest(t)) { setData(d); setLoadError(null); } })
+      .catch((err) => { if (latest.isLatest(t)) setLoadError(errorText(err, 'Could not load your customers.')); });
+  }, [q, stage, latest]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   if (openId) return <Detail id={openId} stages={data?.stages ?? ['new', 'contacted', 'qualified', 'won', 'lost']} onBack={() => { returnTo.current = openId; navigate('/app/customers'); load(); }} />;

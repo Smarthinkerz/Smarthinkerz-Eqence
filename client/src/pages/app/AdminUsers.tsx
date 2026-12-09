@@ -1,7 +1,8 @@
 // Admin → Users: search accounts, change role, disable or re-enable.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { latestRequest } from '../../lib/latest';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { AdminTabs } from './AdminBlog';
@@ -33,13 +34,19 @@ function Body({ myId, iAmSuper }: { myId: string; iAmSuper: boolean }) {
   const [rowBusy, setRowBusy] = useState<{ id: string; action: 'role' | 'access' } | null>(null);
 
   const [loadError, setLoadError] = useState<string | null>(null);
-  const load = useCallback(() => api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}&page=${page}`)
-    .then((r) => {
-      // A page that emptied (accounts removed elsewhere) goes back to the first page.
-      if (!r.users.length && page > 1) { setPage(1); return; }
-      setRows(r.users); setTotal(r.total); setShownPage(page); setLoadError(null);
-    })
-    .catch((err) => setLoadError(errorText(err, 'Could not load users.'))), [q, page]);
+  // Search and paging change faster than the API answers: only the newest answer is shown.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => {
+    const t = latest.start();
+    return api<{ users: Row[]; total: number }>(`/api/v1/admin/users?q=${encodeURIComponent(q)}&page=${page}`)
+      .then((r) => {
+        if (!latest.isLatest(t)) return;
+        // A page that emptied (accounts removed elsewhere) goes back to the first page.
+        if (!r.users.length && page > 1) { setPage(1); return; }
+        setRows(r.users); setTotal(r.total); setShownPage(page); setLoadError(null);
+      })
+      .catch((err) => { if (latest.isLatest(t)) setLoadError(errorText(err, 'Could not load users.')); });
+  }, [q, page, latest]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   async function change(u: Row, body: { role?: string; disabled?: boolean }, question: string, done: string) {
