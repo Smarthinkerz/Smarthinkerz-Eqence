@@ -2,9 +2,10 @@
 // pastes what a customer wrote on Instagram, Facebook, TikTok or WhatsApp; Eqence reads
 // it (sentiment, intent, buying score), drafts a reply, and the merchant sends that reply
 // on the platform. Everything shown here is the workspace's own data.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type InteractionRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
+import { latestRequest } from '../../lib/latest';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { ReviewCard, sourceLabel } from './Inbox';
@@ -33,14 +34,24 @@ function Body() {
   // Set when loading fails; the page then says so instead of showing an empty list and zero counts.
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // The 3 second refresh, the reload after Add and the reload after a card action can overlap.
+  // Only the newest answer is shown: an older one would drop a comment that was just added
+  // (and then the refresh stops, since no entry looks unread any more).
+  const latest = useRef(latestRequest()).current;
   const load = useCallback(async () => {
-    const [r, s, u] = await Promise.all([
-      api<{ interactions: InteractionRow[] }>('/api/v1/interactions?channel=social'),
-      api<Stats>('/api/v1/comments/stats'),
-      api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage'),
-    ]);
-    setRows(r.interactions); setStats(s); setUsage(u.aiActions); setLoadError(null);
-  }, []);
+    const t = latest.start();
+    try {
+      const [r, s, u] = await Promise.all([
+        api<{ interactions: InteractionRow[] }>('/api/v1/interactions?channel=social'),
+        api<Stats>('/api/v1/comments/stats'),
+        api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage'),
+      ]);
+      if (!latest.isLatest(t)) return;
+      setRows(r.interactions); setStats(s); setUsage(u.aiActions); setLoadError(null);
+    } catch (err) {
+      if (latest.isLatest(t)) throw err;
+    }
+  }, [latest]);
   const refresh = useCallback(() => load().catch((err) => setLoadError(errorText(err, 'Could not load your comments and messages.'))), [load]);
   useEffect(() => { refresh(); }, [refresh]);
   // A new entry is read by the AI in the background; refresh until its labels arrive.
