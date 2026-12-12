@@ -129,7 +129,12 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
     focusFirst(heading.current);
   }, [data]);
 
-  const load = useCallback(() => api<{ customer: CustomerRow; timeline: TimelineItem[] }>(`/api/v1/customers/${id}`).then((d) => {
+  // The reload after a save and the reload after a stage change can overlap; an older answer
+  // arriving last would put the old stage back and reset what counts as stored. Only the newest
+  // load writes.
+  const latest = useRef(latestRequest()).current;
+  const load = useCallback(() => { const t = latest.start(); return api<{ customer: CustomerRow; timeline: TimelineItem[] }>(`/api/v1/customers/${id}`).then((d) => {
+    if (!latest.isLatest(t)) return false;
     setData(d);
     const stored = customerForm(d.customer);
     const r = reloadCustomerForm(formNow.current, base.current, stored);
@@ -139,11 +144,12 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
     setLoadError(null);
     return r.pending;
   }).catch((err): boolean => {
+    if (!latest.isLatest(t)) return false;
     // Only a 404 means the customer is gone; anything else is a failed load the merchant can retry.
     if (isNotFound(err)) setMissing(true);
     else setLoadError(errorText(err, 'Could not load this customer.'));
     return false;
-  }), [id]);
+  }); }, [id, latest]);
   useEffect(() => { load(); }, [load]);
 
   async function save(e: React.FormEvent) {
@@ -157,10 +163,11 @@ function Detail({ id, stages, onBack }: { id: string; stages: string[]; onBack: 
       base.current = sent; // what was sent is now stored; text typed since stays an unsaved edit
       setNote({ ok: true, text: 'Saved.' });
       saved = true;
-    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); } finally { setBusy(false); }
+    } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not save.') }); setBusy(false); return; }
     // Reload only after a save (a failed save keeps what the merchant typed), and outside the
-    // try so a failed reload is not reported as a failed save.
-    if (saved && await load()) setNote({ ok: true, text: 'Saved. Changes made during the save are not saved yet.' });
+    // try so a failed reload is not reported as a failed save. The form stays busy until the
+    // reload lands, so a second press does not send the same save again.
+    try { if (saved && await load()) setNote({ ok: true, text: 'Saved. Changes made during the save are not saved yet.' }); } finally { setBusy(false); }
   }
 
   const back = <button className="text-sm text-[#C41E3A] hover:underline" onClick={onBack}>← All customers</button>;
