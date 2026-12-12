@@ -176,7 +176,7 @@ export function mountAccount(app: Hono<any>) {
     const u = me(c);
     const t = await tenantOf(u.id);
     if (!t) return c.json({ error: 'no workspace for this account' }, 404);
-    if (!sequencesAllowed(u, t)) return c.json({ error: `Auto-DM sequences need the ${sequencesMinPlan()?.name ?? 'next'} plan or higher.`, upgrade: true }, 403);
+    if (!sequencesAllowed(u, t)) return c.json({ error: `Auto DM sequences need the ${sequencesMinPlan()?.name ?? 'next'} plan or higher.`, upgrade: true }, 403);
     const parsed = cleanSequence(await c.req.json().catch(() => ({})));
     if ('error' in parsed) return c.json({ error: parsed.error }, 400);
     if (id) {
