@@ -1,6 +1,6 @@
 // Front-page text editor. Every field shows the built-in default; anything typed here
 // overrides it on the live site for that language. Clearing a field restores the default.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { translations, useI18n } from '../../contexts/I18nContext';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL, ApiError } from '../../lib/api';
@@ -26,6 +26,15 @@ const GROUPS: { title: string; page: string; keys: string[] }[] = [
 ];
 const LANGS = [{ code: 'en', label: 'English' }, { code: 'ar', label: 'العربية' }, { code: 'ja', label: '日本語' }];
 
+// The saved site text, keyed `key|lang`.
+function fetchSaved() {
+  return api<{ rows: { key: string; lang: string; value: string }[] }>('/api/v1/admin/content').then(({ rows }) => {
+    const m: Record<string, string> = {};
+    for (const r of rows) m[`${r.key}|${r.lang}`] = r.value;
+    return m;
+  });
+}
+
 export default function AdminContent() {
   return <AppShell admin>{() => <Body />}</AppShell>;
 }
@@ -44,15 +53,12 @@ function Body() {
   // nothing is saved.
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const fetchSaved = () => api<{ rows: { key: string; lang: string; value: string }[] }>('/api/v1/admin/content').then(({ rows }) => {
-    const m: Record<string, string> = {};
-    for (const r of rows) m[`${r.key}|${r.lang}`] = r.value;
-    return m;
-  });
-  const load = () => fetchSaved().then((m) => {
+  // load only uses state setters, so it is the same function on every render and the effect
+  // below runs once, on mount.
+  const load = useCallback(() => fetchSaved().then((m) => {
     setSaved(m); setDraft(m); setLoaded(true); setLoadError(null);
-  }).catch((err) => setLoadError(errorText(err, 'Could not load the site text.')));
-  useEffect(() => { load(); }, []);
+  }).catch((err) => setLoadError(errorText(err, 'Could not load the site text.'))), []);
+  useEffect(() => { load(); }, [load]);
 
   const changed = useMemo(() => GROUPS.flatMap((g) => g.keys).filter((k) => (draft[`${k}|${lang}`] ?? '') !== (saved[`${k}|${lang}`] ?? '')), [draft, saved, lang]);
 
