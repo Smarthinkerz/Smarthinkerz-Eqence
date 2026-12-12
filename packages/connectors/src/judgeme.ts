@@ -37,9 +37,26 @@ export class JudgeMeError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/** A problem with what the person typed (shop domain or token), found before calling Judge.me. */
+export class JudgeMeInputError extends Error {}
+
+export const CONNECT_REFUSED = 'Judge.me did not accept this shop domain and API token. Check both and try again.';
+export const CONNECT_UNREACHABLE = 'Could not reach Judge.me just now. Please try again in a few minutes.';
+
+/**
+ * The message to show when connecting a store fails. Input problems keep their own text;
+ * a 401, 403 or 404 from Judge.me (or no shop in its answer) means the domain and token
+ * do not match; anything else (Judge.me down, a network error) is shown as unreachable.
+ */
+export function connectErrorMessage(err: unknown): string {
+  if (err instanceof JudgeMeInputError) return err.message;
+  if (err instanceof JudgeMeError && (err.status === 0 || err.status === 401 || err.status === 403 || err.status === 404)) return CONNECT_REFUSED;
+  return CONNECT_UNREACHABLE;
+}
+
 export function normalizeShopDomain(input: string): string {
   const d = input.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(d)) throw new Error('shop domain is not a valid host name');
+  if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(d)) throw new JudgeMeInputError('shop domain is not a valid host name');
   return d;
 }
 
@@ -120,7 +137,7 @@ export function createJudgeMeConnector(fetchImpl: FetchLike = fetch): Connector 
     async connect(credentials) {
       const shopDomain = normalizeShopDomain(credentials.shopDomain ?? '');
       const apiToken = (credentials.apiToken ?? '').trim();
-      if (!apiToken) throw new Error('API token is required');
+      if (!apiToken) throw new JudgeMeInputError('API token is required');
       const info = await call<{ shop?: { domain?: string; platform?: string } }>({ apiToken, shopDomain }, 'GET', '/shops/info');
       if (!info.shop) throw new JudgeMeError('Judge.me did not return shop info for these credentials', 0);
       return { externalAccount: shopDomain, scopes: ['read_reviews', 'write_replies'] };
