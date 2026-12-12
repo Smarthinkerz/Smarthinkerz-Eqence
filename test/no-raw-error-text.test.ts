@@ -7,8 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const DIR = join(import.meta.dirname, '..', 'client', 'src', 'pages', 'app');
-// Billing is the checkout page; its error text changes wait for the owner (see AGENT_STATUS.md).
-const ALLOWED = new Set(['Billing.tsx']);
+const ALLOWED = new Set<string>();
 
 test('app pages never show err.message directly', () => {
   const offenders: string[] = [];

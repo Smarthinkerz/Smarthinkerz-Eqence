@@ -4,6 +4,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { api, type Me } from '../../lib/api';
+import { errorText } from '../../lib/errors';
+import { LiveText } from '../../components/LiveNote';
+import LoadError from '../../components/LoadError';
 import { parseHubReturn } from '../../lib/hubReturn';
 import { storedRef } from '../../lib/ref';
 import AppShell from './AppShell';
@@ -22,10 +25,18 @@ function BillingBody({ me }: { me: Me }) {
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
+  const loadPlans = () => {
+    setLoadError('');
+    api<{ plans: Plan[] }>('/api/pricing')
+      .then((r) => setPlans(r.plans))
+      .catch((err) => setLoadError(errorText(err, 'Could not load the plans. Check your connection and try again.')));
+  };
   useEffect(() => {
-    api<{ plans: Plan[] }>('/api/pricing').then((r) => setPlans(r.plans));
-    api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage').then((r) => setUsage(r.aiActions));
+    loadPlans();
+    // Usage is a nice to have on this page: if it fails, the line is simply not shown.
+    api<{ aiActions: { limit: number; used: number } }>('/api/v1/usage').then((r) => setUsage(r.aiActions)).catch(() => setUsage(null));
   }, []);
 
   const t = me.tenant;
@@ -33,6 +44,7 @@ function BillingBody({ me }: { me: Me }) {
   const current = active ? plans?.find((p) => p.slug === t?.plan) : undefined;
 
   async function buy(plan: Plan) {
+    if (busy) return;
     setBusy(plan.slug); setError('');
     try {
       const ref = storedRef();
@@ -40,7 +52,7 @@ function BillingBody({ me }: { me: Me }) {
       const { url } = await api<{ url: string }>(`/api/v1/billing/checkout-url?${q}`);
       window.location.href = url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start checkout.');
+      setError(errorText(err, 'Could not start checkout. Please try again.'));
       setBusy('');
     }
   }
@@ -70,8 +82,9 @@ function BillingBody({ me }: { me: Me }) {
             ))}
           </div>
         </div>
-        {error && <div role="alert" className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
-        {plans === null ? <p className="text-gray-500">Loading…</p> : plans.length === 0 ? <p className="text-gray-600">Plans are not available yet.</p> : (
+        <LiveText text={error} className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
+        {plans === null && loadError ? <LoadError message={loadError} onRetry={loadPlans} />
+          : plans === null ? <p className="text-gray-500">Loading…</p> : plans.length === 0 ? <p className="text-gray-600">Plans are not available yet.</p> : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {plans.map((p) => {
               const price = cycle === 'yearly' && p.yearlyUsd != null ? p.yearlyUsd : p.monthlyUsd;
@@ -81,15 +94,15 @@ function BillingBody({ me }: { me: Me }) {
                   <h3 className="font-bold text-gray-900">{p.name}</h3>
                   <div className="mt-2"><span className="text-3xl font-black text-gray-900">${price.toLocaleString()}</span><span className="text-gray-500">/{cycle === 'yearly' ? 'year' : 'month'}</span></div>
                   <ul className="mt-3 space-y-1 text-sm text-gray-600">
-                    <li>{allowance(p.aiActionsPerMonth)} AI-drafted replies a month</li>
+                    <li>{allowance(p.aiActionsPerMonth)} AI drafted replies a month</li>
                     <li>{p.channels === -1 ? 'Unlimited' : p.channels} connected {p.channels === 1 ? 'source' : 'sources'}</li>
                     <li>Review import, sentiment analysis and alerts included</li>
                   </ul>
                   {p.contactOnly ? (
                     <a href="mailto:reply@smarthinkerz.com?subject=Eqence%20Enterprise" className="mt-4 block text-center py-2.5 rounded-lg border-2 border-gray-200 text-sm font-semibold text-gray-700 hover:border-[#C41E3A]">Contact us</a>
                   ) : (
-                    <button onClick={() => buy(p)} disabled={!!busy || me.user.isSuperUser}
-                      className="mt-4 w-full btn-primary text-sm py-2.5 disabled:opacity-60">
+                    <button onClick={() => buy(p)} disabled={me.user.isSuperUser} aria-disabled={!!busy}
+                      className="mt-4 w-full btn-primary text-sm py-2.5 disabled:opacity-60 aria-disabled:opacity-60">
                       {busy === p.slug ? 'Opening checkout…' : isCurrent ? 'Renew' : 'Choose plan'}
                     </button>
                   )}
@@ -139,9 +152,9 @@ function ReturnBody() {
         <><h1 className="text-lg font-bold text-gray-900">Payment received, activation pending</h1>
           <p className="text-gray-700 mt-2">Your payment went through but the plan has not activated yet. This usually resolves within a few minutes. If it does not, email reply@smarthinkerz.com.</p></>
       ) : (
-        <><h1 className="text-lg font-bold text-gray-900">Confirming your payment…</h1>
-          <p role="status" className="text-gray-700 mt-2">This takes a few seconds.</p></>
+        <h1 className="text-lg font-bold text-gray-900">Confirming your payment…</h1>
       )}
+      <LiveText kind="status" text={status === 'paid' && state === 'waiting' && 'This takes a few seconds.'} className="text-gray-700 mt-2" />
       {ret.orderId && <p className="mt-3 text-xs text-gray-500">Order reference: {ret.orderId}{ret.tapId ? ` (${ret.tapId})` : ''}</p>}
       <div className="mt-5 flex gap-4 text-sm">
         <Link href="/app" className="text-[#C41E3A] hover:underline">Go to inbox</Link>
