@@ -137,13 +137,15 @@ export function ReviewCard({ row, onChange, canDraft }: { row: InteractionRow; o
     if (busy) return;
     setPending(action); setError('');
     try { await fn(); }
-    catch (err) { setError(errorText(err, 'Something went wrong.')); return; }
-    finally { setPending(null); }
-    // The pressed button is usually replaced now (Approve, Discard and Draft swap the
+    catch (err) { setError(errorText(err, 'Something went wrong.')); setPending(null); return; }
+    // The refresh below replaces the pressed button (Approve, Discard and Draft swap the
     // controls), so keep keyboard focus on this card instead of losing it to the page.
     cardRef.current?.focus();
-    // Outside the try: the page's refresh reports its own failure.
-    await onChange();
+    // The card stays busy until the refresh lands: until then it still shows the old
+    // buttons, and a second press would draft again (another billable AI reply) or try to
+    // approve a reply that is already on its way. The page's refresh reports its own failure.
+    try { await onChange(); }
+    finally { setPending(null); }
     // The refresh can drop the card (a filter no longer matches it): go to the main region.
     if (focusLost()) focusFirst(cardRef.current);
   }
