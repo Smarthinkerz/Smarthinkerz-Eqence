@@ -1,9 +1,100 @@
 # Eqence agent status
 
-## Current run
-Started 2026-12-14 02:36 Muscat (UTC+4). Status: RUNNING.
-
 ## Last run
+Started 2026-12-14 02:36 Muscat (UTC+4), finished 2026-12-14 02:44 Muscat. Status: FINISHED.
+
+### Audited
+- main cfb76f8: pnpm install, lint (0 problems), type check, build and 335 unit tests all clean. `pnpm audit --prod`
+  unchanged (1 moderate, esbuild dev server via drizzle-kit, not used at runtime). No new issues, PR comments or
+  answers from Fathi since the last run.
+- #43, #66, #83 merge cleanly with main (the workspace clone came back shallow again, which first showed a false
+  "unrelated histories"; unshallow before checking).
+- Next step 4 (long running actions vs text typed meanwhile): Inbox card keeps typed reply text unless the saved draft
+  itself changes (correct). Sequences already reports edits made during a save. Connections: Sync now and
+  Disconnect touch no typed text; Connect clears only the token field after success (fine). Brand voice: real gap,
+  Save always said "Saved." and faded even when a field was changed during the request, so those edits looked saved.
+
+### Fixed and merged (merge commit, code only)
+- PR #98 `agent/20261214-brand-voice-save-note`: new voiceSavedNote helper compares the fields sent with the fields
+  on screen when the save returns; the page shows "Saved. Changes made during the save are not saved yet." and keeps
+  it until the next save. New test/brand-voice-save-note.test.ts (4 tests), one line in test/crm-focus.test.ts
+  updated. Browser check (Playwright, built site, API mocked, 375px): plain save says Saved., typed text kept and
+  reported, next Save sends it, no sideways scroll, no outside requests. CI passed. Merged as 218b983.
+- On main 218b983: lint 0 problems, type check, build and 339 unit tests pass.
+
+### Verified live
+- No new production deployment (Vercel project "eqence" latest is still 58bb7ba, 2026-11-22), so nothing merged is
+  live. www.eqence.com /, /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up. Nothing to revert.
+
+### Open pull requests
+- #43 `agent/20261202-judgeme-connect-error` (API): merges cleanly with 218b983. Waiting on Needs Fathi 13.
+- #66 `agent/20261206-billing-errors-focus` (checkout page, display only): merges cleanly. Waiting on Needs Fathi 10.
+- #83 `agent/20261208-server-copy` (draft, API and assistant copy): merges cleanly. Held for the server deploy, see
+  Needs Fathi 13.
+- Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
+
+### Needs Fathi
+1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
+   #25, #41, #95 (API) and #10, #12, #13, #41 (worker) need a server deploy if they are not there yet. The agent does not
+   deploy to the server.
+2. www.eqence.com runs 58bb7ba (your Nov 22 Vercel deploy of fix/function-and-tap). Vercel has not created any
+   deployment for pushes to main since then, so the Git trigger is not firing. In the Vercel project "eqence": check
+   Settings > Git (connected repository after the rename to Smarthinkerz/Smarthinkerz-Eqence, Ignored Build Step) and
+   redeploy main (now 218b983). Until then PRs #2 to #42, #44 to #65 and #67 to #98 (web parts) are not live: the
+   live site still sends visitor IPs to ipapi.co and Google (not listed in the privacy policy), the unprotected
+   www.eqence.com/api/waitlist mail endpoint is reachable, and a double press of Draft a reply can use two AI replies.
+   A second Vercel project "smarthinkerz-eqence" exists with no recent deployments; consider removing it. Still the
+   most important item.
+3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
+   https://www.eqence.com.
+4. Supabase organization unpaid: recorded as blocked; no action taken.
+5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
+   refuses writes from any other origin.
+6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
+7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
+   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
+   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
+   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
+8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
+   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
+   (No outreach or marketing email is sent today, so the privacy policy unsubscribe line holds as is.)
+9. Review the limits listed in the README "Request limits" table and say if any should differ.
+10. Billing page: PR #66 is ready for review (display only, no price, plan, checkout URL, webhook or order change).
+   Merge it, or say the agent may merge it.
+11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
+   I18nContext.tsx (or a translation provider named in the privacy policy).
+12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
+   deleted there (the API server uses its own RESEND_API_KEY).
+13. PRs #43 and #83 (API only): review and merge them, then include them in the next server deploy of
+   api.eqence.com. Or say the agent may merge API only PRs that wait for your next server deploy.
+14. Optional: a native Arabic and Japanese speaker could review the five screen reader labels from PR #48
+   (home.hero_region, home.video.*) in client/src/contexts/I18nContext.tsx.
+15. Done: GitHub Actions runs again. CI ran all 18 steps and passed for 477a895, 05bd90b and PR #97 (first runs since the
+   billing lock). Thank you.
+16. Billing page buttons were not changed in the double press audit because they touch checkout. Say if the agent may
+   apply the same "stay busy until done" guard there (display and button state only, no price or webhook change).
+17. Optional, API (needs a server deploy): the draft endpoint accepts a second draft for an interaction that already
+   has an open draft, and each one counts as a billable AI action. PR #92 stops the double press in the web app; a
+   server side refusal would also cover two open tabs. Say if you want a PR for it.
+18. Done: PR #95 (dependency security patch: hono, @hono/node-server, better-auth) merged this run as 477a895.
+   It reaches the API only with the next server deploy of api.eqence.com (Needs Fathi 1).
+
+### Next steps for the next run
+1. Check the Vercel project "eqence" for a build of 218b983 or later; if live, verify the public pages, Arabic and
+   Japanese, the language menu, the phone Menu button, no request to ipapi.co, translate.googleapis.com or Google
+   Fonts, /api/waitlist answering 404, /app loading its chunk, Inbox, Comments, Customers, Brand voice and Admin
+   pages, the app at 375px with no sideways scroll. Revert at once if broken.
+2. Keep #43, #66 and #83 mergeable with main (unshallow the clone first); rerun `pnpm audit --prod` and patch any new
+   runtime advisory.
+3. Wait for the "CI / check" result on every PR before merging, as well as the local check.
+4. Continue the typed text audit on the remaining forms with a save that can take a while: Account (profile name,
+   two factor setup), Comments (add by hand), Customers detail notes, Admin Content and Admin Users. Same mocked
+   Playwright check (built dist served locally, api.eqence.com routed to stubs, hold the response, type, release).
+5. Admin Blog editor: the AI draft box is replaced by a new AI result even if edited during the request; low impact,
+   note only unless Fathi reports it.
+6. If Fathi answered Needs Fathi 7, 8, 10, 11, 13, 16 or 17, act on it.
+
+## Previous run
 Started 2026-12-13 20:36 Muscat (UTC+4), finished 2026-12-13 20:46 Muscat. Status: FINISHED.
 
 ### Audited
@@ -98,95 +189,3 @@ Started 2026-12-13 20:36 Muscat (UTC+4), finished 2026-12-13 20:46 Muscat. Statu
 5. Admin Blog editor: the AI draft box is replaced by a new AI result even if edited during the request; low impact,
    note only unless Fathi reports it.
 6. If Fathi answered Needs Fathi 7, 8, 10, 11, 13, 16 or 17, act on it.
-
-## Previous run
-Started 2026-12-13 14:36 Muscat (UTC+4), finished 2026-12-13 14:43 Muscat. Status: FINISHED.
-
-### Audited
-- main c9a5e92: pnpm install, lint (0 problems), type check, build and 322 unit tests all clean. No new issues,
-  PR comments or answers from Fathi since the last run. GitHub Actions still locked (billing), so all merges rely on
-  the full local check.
-- PR #95 fresh check (previous next step 1): up to date with main; lint, type check, build, 330 unit tests and all
-  96 API and worker integration tests (local throwaway Postgres, outside services stubbed) pass; `pnpm audit --prod`
-  1 moderate (esbuild dev server via drizzle-kit, not used at runtime).
-- Admin Blog editor "Remove cover" (previous next step 5): confirmed it had no busy guard, so pressing it during a
-  cover upload was undone by the upload result.
-
-### Fixed and merged (merge commit, code only)
-- PR #95 `agent/20261213-dependency-security`: merged as 477a895. After the merge, main passes lint, type check,
-  build, 330 unit tests; audit 1 moderate.
-- PR #96 `agent/20261213-blog-remove-cover`: Remove cover uses the same busy guard and aria-disabled as the other
-  editor buttons; new test/blog-remove-cover.test.ts (2 tests, both fail on the old code). Merged as 05bd90b.
-- On main 05bd90b: lint 0 problems, type check, build and 332 unit tests pass. #43, #66 and #83 still merge cleanly.
-
-### Verified live
-- No new production deployment (Vercel project "eqence" latest is still 58bb7ba, 2026-11-22), so nothing merged
-  today is live. www.eqence.com /, /pricing, /faq, /app answer 200; api.eqence.com /health ok with db up.
-  Nothing to revert.
-
-### Open pull requests
-- #43 `agent/20261202-judgeme-connect-error` (API): merges cleanly with 05bd90b. Waiting on Needs Fathi 13.
-- #66 `agent/20261206-billing-errors-focus` (checkout page, display only): merges cleanly. Waiting on Needs Fathi 10.
-- #83 `agent/20261208-server-copy` (draft, API and assistant copy): merges cleanly. Held for the server deploy, see
-  Needs Fathi 13.
-- Branch feat/outreach-unsubscribe has no PR (see Needs Fathi 8).
-
-### Needs Fathi
-1. Please confirm which commit the API and worker on the server (api.eqence.com) are running. PRs #4, #7, #17, #23,
-   #25, #41, #95 (API) and #10, #12, #13, #41 (worker) need a server deploy if they are not there yet. The agent does not
-   deploy to the server.
-2. www.eqence.com runs 58bb7ba (your Nov 22 Vercel deploy of fix/function-and-tap). Vercel has not created any
-   deployment for pushes to main since then, so the Git trigger is not firing. In the Vercel project "eqence": check
-   Settings > Git (connected repository after the rename to Smarthinkerz/Smarthinkerz-Eqence, Ignored Build Step) and
-   redeploy main (now 05bd90b). Until then PRs #2 to #42, #44 to #65 and #67 to #96 (web parts) are not live: the
-   live site still sends visitor IPs to ipapi.co and Google (not listed in the privacy policy), the unprotected
-   www.eqence.com/api/waitlist mail endpoint is reachable, and a double press of Draft a reply can use two AI replies.
-   A second Vercel project "smarthinkerz-eqence" exists with no recent deployments; consider removing it. Still the
-   most important item.
-3. GitHub repo homepage field points at https://eqence-enterprise.vercel.app (DEPLOYMENT_NOT_FOUND). Consider
-   https://www.eqence.com.
-4. Supabase organization unpaid: recorded as blocked; no action taken.
-5. Before the API deploy: confirm the production WEB_ORIGINS lists every site origin the app is used from, since PR #4
-   refuses writes from any other origin.
-6. Optional: in GitHub branch protection for main, require the "CI / check" status before merging.
-7. Decide the connected store limit. Plans advertise 1/3/5/10 connected sources (Enterprise unlimited) but the API
-   lets any workspace connect any number of Judge.me stores. Options: (a) enforce the limit on POST
-   /api/v1/connections/judgeme (what should a workspace with no plan get: 0 or 1?), or (b) drop the number from the
-   pricing cards, FAQ and assistant. Plan and subscription logic, so the agent waits for your answer. (Still open.)
-8. feat/outreach-unsubscribe (your commit 24f85e1, Oct 13): one click unsubscribe for outreach email. Needs migration
-   0005 in production and OUTREACH_SECRET, and is behind main by 60+ commits. Say if you want it rebased into a PR.
-   (No outreach or marketing email is sent today, so the privacy policy unsubscribe line holds as is.)
-9. Review the limits listed in the README "Request limits" table and say if any should differ.
-10. Billing page: PR #66 is ready for review (display only, no price, plan, checkout URL, webhook or order change).
-   Merge it, or say the agent may merge it.
-11. PR #31 removed the 15 machine translated menu languages. If you want more languages, they need reviewed text in
-   I18nContext.tsx (or a translation provider named in the privacy policy).
-12. After the Vercel redeploy, the RESEND_API variable in the Vercel project is no longer used by any code and can be
-   deleted there (the API server uses its own RESEND_API_KEY).
-13. PRs #43 and #83 (API only): review and merge them, then include them in the next server deploy of
-   api.eqence.com. Or say the agent may merge API only PRs that wait for your next server deploy.
-14. Optional: a native Arabic and Japanese speaker could review the five screen reader labels from PR #48
-   (home.hero_region, home.video.*) in client/src/contexts/I18nContext.tsx.
-15. GitHub Actions is not starting jobs for this account ("account is locked due to a billing issue"). Still locked
-   on 2026-12-13 (runs for 3dd0544 and later fail with zero steps). Account matter, the agent takes no action on it.
-16. Billing page buttons were not changed in the double press audit because they touch checkout. Say if the agent may
-   apply the same "stay busy until done" guard there (display and button state only, no price or webhook change).
-17. Optional, API (needs a server deploy): the draft endpoint accepts a second draft for an interaction that already
-   has an open draft, and each one counts as a billable AI action. PR #92 stops the double press in the web app; a
-   server side refusal would also cover two open tabs. Say if you want a PR for it.
-18. Done: PR #95 (dependency security patch: hono, @hono/node-server, better-auth) merged this run as 477a895.
-   It reaches the API only with the next server deploy of api.eqence.com (Needs Fathi 1).
-
-### Next steps for the next run
-1. Check the Vercel project "eqence" for a build of 05bd90b or later; if live, verify the public pages, Arabic and
-   Japanese, the language menu, the phone Menu button, no request to ipapi.co, translate.googleapis.com or Google
-   Fonts, /api/waitlist answering 404, /app loading its chunk, Inbox, Comments and Customers pages, Admin pages, the
-   app at 375px with no sideways scroll. Revert at once if broken.
-2. Keep #43, #66 and #83 mergeable with main; rerun `pnpm audit --prod` and patch any new runtime advisory.
-3. Check whether GitHub Actions runs again (Needs Fathi 15). Until then, merge only after the full local check
-   (Postgres 16 is installed in the workspace image: initdb in /var/tmp, port 55432, then apps/api test:int).
-4. Browser check of PR #93 at 375px with the API mocked (Save then stage change with the first reload held back).
-5. Admin Blog editor: look for any other control that changes the post while busy (cover file input is guarded;
-   check the AI helper insert buttons and the Details fields against a running AI request).
-6. If Fathi answered Needs Fathi 7, 8, 10, 11, 13, 16 or 17, act on it.
-
