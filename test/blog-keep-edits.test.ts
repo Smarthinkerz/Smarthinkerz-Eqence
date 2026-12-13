@@ -15,7 +15,7 @@ test('no update spreads the post captured by the render', () => {
 
 test('results of long requests merge into the latest post', () => {
   assert.match(s, /setPost\(\(p\) => p && \{ \.\.\.p, coverUrl: j\.url \}\)/);
-  assert.match(s, /setPost\(\(p\) => p && \{ \.\.\.p, titleAr: ta, excerptAr: xa, bodyAr: ba \}\)/);
+  assert.match(s, /setPost\(\(p\) => p && \{ \.\.\.p, \.\.\.fillUntouched\(\{ titleAr: p\.titleAr/);
   assert.match(s, /setPost\(\(p\) => p && \{ \.\.\.p, excerptEn: t \}\)/);
   assert.match(s, /\?\? p\.metaTitle, metaDescription: .*\?\? p\.metaDescription \}\)/);
 });
