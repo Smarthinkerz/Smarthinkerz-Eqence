@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
-import { voiceForm, voicePayload, type Voice } from '../../lib/brandVoice';
+import { voiceForm, voicePayload, voiceSavedNote, type Voice } from '../../lib/brandVoice';
 import AppShell from './AppShell';
 import LiveNote from '../../components/LiveNote';
 import LoadError from '../../components/LoadError';
@@ -24,6 +24,9 @@ function Body() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  // The fields on screen now, read when a save returns (the closure still holds the ones sent).
+  const formNow = useRef({ tone, banned, signature, dialect });
+  formNow.current = { tone, banned, signature, dialect };
 
   const load = () => {
     setLoadError(null);
@@ -39,12 +42,15 @@ function Body() {
     e.preventDefault();
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
+    const sent = { tone, banned, signature, dialect };
     try {
       const { brandVoice } = await api<{ brandVoice: Voice }>('/api/v1/brand-voice', {
-        method: 'PUT', body: voicePayload({ tone, banned, signature, dialect }),
+        method: 'PUT', body: voicePayload(sent),
       });
-      setVersion(brandVoice.version); setNote({ ok: true, text: 'Saved.' });
-      setTimeout(() => setNote((n) => (n?.ok ? null : n)), 2500);
+      const text = voiceSavedNote(sent, formNow.current);
+      setVersion(brandVoice.version); setNote({ ok: true, text });
+      // A plain "Saved." fades; the note about unsaved changes stays until the next save.
+      if (text === 'Saved.') setTimeout(() => setNote((n) => (n?.text === 'Saved.' ? null : n)), 2500);
     } catch (err) {
       setNote({ ok: false, text: errorText(err, 'Could not save. Please try again.') });
     } finally { setBusy(false); }

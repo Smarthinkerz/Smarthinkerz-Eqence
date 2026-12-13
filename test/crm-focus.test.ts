@@ -61,5 +61,5 @@ test('Try again moves focus to the main region before the box is removed', () =>
 test('Brand Voice uses the shared LoadError box', () => {
   assert.match(brandVoice, /<LoadError message=\{loadError\} onRetry=\{load\} \/>/);
   assert.doesNotMatch(brandVoice, /role="alert"/);
-  assert.match(brandVoice, /text: 'Saved\.'/);
+  assert.match(brandVoice, /setNote\(\{ ok: true, text \}\)/);
 });
