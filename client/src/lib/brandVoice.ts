@@ -19,3 +19,12 @@ export function voicePayload(f: VoiceForm) {
     dialectNotes: f.dialect,
   };
 }
+
+/**
+ * The note after a save. The fields stay editable while the save runs, so text typed in
+ * the meantime is not in what was saved: say so instead of a plain "Saved.".
+ */
+export function voiceSavedNote(sent: VoiceForm, now: VoiceForm): string {
+  const same = JSON.stringify(voicePayload(sent)) === JSON.stringify(voicePayload(now));
+  return same ? 'Saved.' : 'Saved. Changes made during the save are not saved yet.';
+}
