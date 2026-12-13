@@ -171,6 +171,12 @@ function EditBody() {
     finally { setBusy(''); }
   }
 
+  // Busy: while an upload runs, its result would put the removed cover back.
+  function removeCover() {
+    if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
+    set('coverUrl', '');
+  }
+
   async function ai(action: string, text = '') {
     if (busy) return null; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(action); setMsg(null);
@@ -254,7 +260,7 @@ function EditBody() {
               onClick={(e) => { if (busy) e.preventDefault(); }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} className="text-sm" />
             <p className="text-xs text-gray-500">PNG, JPEG or WebP, up to 4 MB. 1600×1000 works well.</p>
-            {post.coverUrl && <button className="text-xs text-gray-500 hover:text-gray-800" onClick={() => set('coverUrl', '')}>Remove cover</button>}
+            {post.coverUrl && <button className="text-xs text-gray-500 hover:text-gray-800 aria-disabled:opacity-50" aria-disabled={!!busy} onClick={removeCover}>Remove cover</button>}
           </section>
           <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">Details</h2>
