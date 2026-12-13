@@ -5,7 +5,7 @@ import { Link, useRoute, useLocation } from 'wouter';
 import MarkdownEditor from '../../components/MarkdownEditor';
 import { api, API_URL, ApiError } from '../../lib/api';
 import { errorText, isNotFound } from '../../lib/errors';
-import { keepTypedDuringSave } from '../../lib/keepTyped';
+import { fillUntouched, keepTypedDuringSave } from '../../lib/keepTyped';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import LiveNote, { LiveText, type Note } from '../../components/LiveNote';
@@ -192,11 +192,18 @@ function EditBody() {
     const [t, x, b] = [post!.titleEn ?? '', post!.excerptEn ?? '', post!.bodyEn ?? ''];
     if (!t && !b) return setMsg({ ok: false, text: 'Write the English title and body first.' });
     setBusy('translate_ar'); setMsg(null);
+    // Arabic typed while the translation runs (it can take minutes) is kept, not replaced.
+    const before = { titleAr: post!.titleAr ?? '', excerptAr: post!.excerptAr ?? '', bodyAr: post!.bodyAr ?? '' };
     try {
       const run = (text: string) => text.trim() ? api<{ text: string }>('/api/v1/admin/blog-ai', { method: 'POST', body: { action: 'translate_ar', text } }).then((r) => r.text) : Promise.resolve('');
       const [ta, xa, ba] = await Promise.all([run(t), run(x), run(b)]);
-      setPost((p) => p && { ...p, titleAr: ta, excerptAr: xa, bodyAr: ba });
-      setMsg({ ok: true, text: 'Arabic fields filled from the English. Review them, then save.' });
+      const result = { titleAr: ta, excerptAr: xa, bodyAr: ba };
+      const now = latestPost.current;
+      const kept = now ? fillUntouched({ titleAr: now.titleAr ?? '', excerptAr: now.excerptAr ?? '', bodyAr: now.bodyAr ?? '' }, before, result).kept : false;
+      setPost((p) => p && { ...p, ...fillUntouched({ titleAr: p.titleAr ?? '', excerptAr: p.excerptAr ?? '', bodyAr: p.bodyAr ?? '' }, before, result).value });
+      setMsg({ ok: true, text: kept
+        ? 'Arabic fields filled from the English, except the ones you edited during the translation. Review them, then save.'
+        : 'Arabic fields filled from the English. Review them, then save.' });
     } catch (e) { setMsg({ ok: false, text: errorText(e, 'Translation failed') }); }
     finally { setBusy(''); }
   }

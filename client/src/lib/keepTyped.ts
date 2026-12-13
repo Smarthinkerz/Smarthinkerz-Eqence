@@ -10,3 +10,15 @@ export function keepTypedDuringSave<T extends object>(current: T, sent: Partial<
   }
   return { value, pending };
 }
+
+// A long AI result (the Arabic translation can take minutes) fills only the fields that are
+// still as they were when the request started; a field typed into meanwhile keeps its text.
+export function fillUntouched<T extends object>(current: T, before: Partial<T>, result: Partial<T>): { value: T; kept: boolean } {
+  const value = { ...current };
+  let kept = false;
+  for (const k of Object.keys(result) as (keyof T)[]) {
+    if (current[k] === before[k]) value[k] = result[k] as T[keyof T];
+    else kept = true;
+  }
+  return { value, kept };
+}
