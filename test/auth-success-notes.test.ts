@@ -27,7 +27,7 @@ test('reset password success moves focus to the Sign in link', () => {
 });
 
 test('switching sign in forms clears old messages and focuses the heading', () => {
-  assert.match(signIn, /function switchMode\(m: 'in' \| 'up' \| 'forgot'\) \{\s*setMode\(m\); setError\(''\); setNotice\(''\);/);
+  assert.match(signIn, /function switchMode\(m: 'in' \| 'up' \| 'forgot'\) \{\s*attempt\.current\+\+;\s*setMode\(m\); setError\(''\); setNotice\(''\);/);
   assert.equal(signIn.split('setMode(').length - 1, 1, 'only switchMode changes the form');
   assert.match(signIn, /<h1 ref=\{heading\} tabIndex=\{-1\}/);
   assert.match(signIn, /if \(switched\.current\) heading\.current\?\.focus\(\)/);
