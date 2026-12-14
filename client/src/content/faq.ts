@@ -3,6 +3,7 @@
 // Every answer states only what the product does today (see packages/core, packages/ai,
 // packages/connectors); prices come from the confirmed ladder, never from this file.
 import { SITE_LADDER } from '../../../packages/core/src/pricing';
+import { arCount, AR_AI_REPLY, AR_DOLLAR, AR_SOURCE } from '../lib/arCount';
 
 export interface Faq { q: string; a: string }
 
@@ -14,7 +15,7 @@ const planLineEn = selfServe
   .map((p) => `${p.name} is $${n(p.monthlyUsd)} a month for ${n(p.aiActionsPerMonth)} AI drafted replies and ${p.channels} connected ${p.channels === 1 ? 'source' : 'sources'}`)
   .join('; ');
 const planLineAr = selfServe
-  .map((p) => `${p.name} بسعر ${n(p.monthlyUsd)} دولار شهريًا ويشمل ${n(p.aiActionsPerMonth)} ردًا مقترحًا بالذكاء الاصطناعي و${p.channels} ${p.channels === 1 ? 'مصدر مربوط' : 'مصادر مربوطة'}`)
+  .map((p) => `${p.name} بسعر ${arCount(p.monthlyUsd, AR_DOLLAR)} شهريًا ويشمل ${arCount(p.aiActionsPerMonth, AR_AI_REPLY)} و${arCount(p.channels, AR_SOURCE)}`)
   .join('، و');
 
 export const FAQ: Record<'en' | 'ar', Faq[]> = {
@@ -119,7 +120,7 @@ export const FAQ: Record<'en' | 'ar', Faq[]> = {
     },
     {
       q: 'كم تكلفة Eqence؟',
-      a: `استيراد التقييمات وتحليلها مجاني. الاشتراك يتيح لك تجهيز الردود بالذكاء الاصطناعي: ${planLineAr}.${enterprise ? ` باقة ${enterprise.name} بسعر ${n(enterprise.monthlyUsd)} دولار شهريًا بردود ومصادر مربوطة غير محدودة، بعقد خاص.` : ''} الاشتراك السنوي يساوي عشرة أضعاف السعر الشهري، أي شهرين مجانًا. الأسعار بالدولار الأمريكي.`,
+      a: `استيراد التقييمات وتحليلها مجاني. الاشتراك يتيح لك تجهيز الردود بالذكاء الاصطناعي: ${planLineAr}.${enterprise ? ` باقة ${enterprise.name} بسعر ${arCount(enterprise.monthlyUsd, AR_DOLLAR)} شهريًا بردود ومصادر مربوطة غير محدودة، بعقد خاص.` : ''} الاشتراك السنوي يساوي عشرة أضعاف السعر الشهري، أي شهرين مجانًا. الأسعار بالدولار الأمريكي.`,
     },
     {
       q: 'ما الذي يُحتسب من الحصة الشهرية؟',
