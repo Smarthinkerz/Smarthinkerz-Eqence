@@ -65,3 +65,10 @@ test('sign in opens the reset form from ?mode=forgot, which the reset page links
   assert.match(reset, /state === 'error' && linkExpired && \(\s*<p className="text-sm"><Link href="\/app\/sign-in\?mode=forgot"/);
   assert.doesNotMatch(reset, /errorText\(err, 'The link is invalid or has expired\.'\)/);
 });
+
+test('the admin sign in dialog gets a Back to sign in button on its code step', () => {
+  const admin = readFileSync(join(src, 'components', 'AdminLoginDialog.tsx'), 'utf8');
+  assert.match(admin, /<TwoFactorCode onVerified=\{finish\} onBack=\{\(\) => \{ setNeedCode\(false\); setError\(''\); \}\} \/>/);
+  assert.match(code, /\{onBack && <button type="button"[^>]*onClick=\{onBack\}>Back to sign in<\/button>\}/);
+  assert.doesNotMatch(signIn, /<TwoFactorCode[^>]*onBack/);
+});

@@ -6,7 +6,8 @@ import { codeErrorText } from '../lib/authErrors';
 
 const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 text-gray-900 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
-export default function TwoFactorCode({ onVerified }: { onVerified: () => void }) {
+// onBack, when given, adds a Back to sign in button (the sign in page has its own below the form).
+export default function TwoFactorCode({ onVerified, onBack }: { onVerified: () => void; onBack?: () => void }) {
   const [code, setCode] = useState('');
   const [backup, setBackup] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,7 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
       <button type="button" className="text-sm text-[#C41E3A] hover:underline" onClick={() => { setBackup(!backup); setCode(''); setError(''); }}>
         {backup ? 'Use the authenticator code instead' : 'Lost your phone? Use a backup code'}
       </button>
+      {onBack && <button type="button" className="block text-sm text-[#C41E3A] hover:underline" onClick={onBack}>Back to sign in</button>}
     </form>
   );
 }

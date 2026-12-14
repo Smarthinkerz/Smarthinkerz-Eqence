@@ -65,7 +65,7 @@ export default function AdminLoginDialog({ className, label }: { className?: str
         <DialogTitle className="text-xl font-bold">Admin login</DialogTitle>
         <DialogDescription className="text-sm text-gray-500">For Eqence site administrators.</DialogDescription>
         <LiveText text={error} className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" />
-        {needCode ? <TwoFactorCode onVerified={finish} /> : (
+        {needCode ? <TwoFactorCode onVerified={finish} onBack={() => { setNeedCode(false); setError(''); }} /> : (
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label htmlFor="admin-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
