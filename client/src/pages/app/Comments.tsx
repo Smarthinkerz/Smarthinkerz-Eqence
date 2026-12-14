@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type InteractionRow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { latestRequest } from '../../lib/latest';
+import { clearSent } from '../../lib/keepTyped';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import { ReviewCard, sourceLabel } from './Inbox';
@@ -29,6 +30,9 @@ function Body() {
   const [usage, setUsage] = useState<{ limit: number; used: number } | null>(null);
   const [platform, setPlatform] = useState('');
   const [form, setForm] = useState({ platform: 'instagram', channelType: 'comment', authorName: '', body: '' });
+  // The form stays editable while Add runs; formNow is what is on screen when the answer arrives.
+  const formNow = useRef(form);
+  formNow.current = form;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   // Set when loading fails; the page then says so instead of showing an empty list and zero counts.
@@ -65,10 +69,15 @@ function Body() {
     e.preventDefault();
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
+    const sent = form;
     try {
-      await api('/api/v1/comments', { method: 'POST', body: form });
-      setForm({ ...form, authorName: '', body: '' });
-      setNote({ ok: true, text: 'Added. Eqence is reading it now.' });
+      await api('/api/v1/comments', { method: 'POST', body: sent });
+      // Empty only the fields still holding what was sent: text typed during Add is the next
+      // entry and stays, and a platform or type picked meanwhile is not put back.
+      const r = clearSent(formNow.current, sent, ['authorName', 'body']);
+      formNow.current = r.value;
+      setForm(r.value);
+      setNote({ ok: true, text: r.kept ? 'Added. Eqence is reading it now. The text typed during Add is not added yet.' : 'Added. Eqence is reading it now.' });
     } catch (err) { setNote({ ok: false, text: errorText(err, 'Could not add it.') }); } finally { setBusy(false); }
     // Reloading is separate: a failed reload must not report the comment as not added.
     await refresh();
