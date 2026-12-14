@@ -7,6 +7,7 @@ import { errorText } from '../../lib/errors';
 import LoadError from '../../components/LoadError';
 import AppShell from './AppShell';
 import LiveNote from '../../components/LiveNote';
+import { clearSent } from '../../lib/keepTyped';
 
 const input = 'w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none text-sm';
 const card = 'bg-white rounded-xl border border-gray-200 p-5';
@@ -144,16 +145,25 @@ function ViewAs() {
 function ChangePassword() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  // The fields stay editable while the change runs; fieldsNow is what is on screen when it returns.
+  const fieldsNow = useRef({ current, next });
+  fieldsNow.current = { current, next };
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setNote(null);
+    const sent = { current, next };
     try {
-      await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next, revokeOtherSessions: true } });
-      setCurrent(''); setNext('');
-      setNote({ ok: true, text: 'Password changed. Other devices were signed out.' });
+      await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: sent.current, newPassword: sent.next, revokeOtherSessions: true } });
+      // Empty only the fields still holding what was sent. A field typed into meanwhile keeps its
+      // text, and the note says the password set is the one entered when Change was pressed.
+      const r = clearSent(fieldsNow.current, sent, ['current', 'next']);
+      setCurrent(r.value.current); setNext(r.value.next);
+      setNote({ ok: true, text: r.kept
+        ? 'Password changed to the one entered when you pressed Change. Other devices were signed out. Text typed since then was not used.'
+        : 'Password changed. Other devices were signed out.' });
     } catch (err) {
       setNote({ ok: false, text: errorText(err, 'Could not change the password.') });
     } finally { setBusy(false); }
