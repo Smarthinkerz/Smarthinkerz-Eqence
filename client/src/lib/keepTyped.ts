@@ -22,3 +22,15 @@ export function fillUntouched<T extends object>(current: T, before: Partial<T>, 
   }
   return { value, kept };
 }
+
+// After a form is sent and accepted, its text fields are emptied for the next entry. A field typed
+// into while the request ran already holds the next entry, so it keeps its text (not sent yet).
+export function clearSent<T extends object>(current: T, sent: T, keys: (keyof T)[]): { value: T; kept: boolean } {
+  const value = { ...current };
+  let kept = false;
+  for (const k of keys) {
+    if (current[k] === sent[k]) value[k] = '' as T[keyof T];
+    else kept = true;
+  }
+  return { value, kept };
+}
