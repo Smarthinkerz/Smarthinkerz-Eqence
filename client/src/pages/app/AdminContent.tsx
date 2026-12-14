@@ -20,7 +20,7 @@ const GROUPS: { title: string; page: string; keys: string[] }[] = [
       ...['monitoring', 'sentiment', 'autoresponse', 'analytics', 'notifications', 'integrations'].flatMap((k) => [`features.${k}`, `features.${k}.desc`])],
   },
   { title: 'How it works', page: '/#how-it-works', keys: ['howit.title', 'howit.subtitle', 'howit.step1', 'howit.step1.desc', 'howit.step2', 'howit.step2.desc', 'howit.step3', 'howit.step3.desc'] },
-  { title: 'Pricing', page: '/#pricing', keys: ['pricing.title', 'pricing.subtitle', 'pricing.cta', 'pricing.contact', 'pricing.f.replies', 'pricing.f.included'] },
+  { title: 'Pricing', page: '/#pricing', keys: ['pricing.title', 'pricing.subtitle', 'pricing.cta', 'pricing.contact', 'pricing.f.replies', 'pricing.f.replies_unlimited', 'pricing.f.source_one', 'pricing.f.sources', 'pricing.f.sources_unlimited', 'pricing.f.included'] },
   { title: 'Legal pages', page: '/privacy', keys: ['legal.privacy.title', 'legal.privacy.body', 'legal.terms.title', 'legal.terms.body'] },
   { title: 'Blog page', page: '/blog', keys: ['blog.hero.image', 'blog.hero.title', 'blog.hero.subtitle', 'blog.section.title', 'blog.section.subtitle', 'blog.readmore', 'blog.back', 'blog.empty'] },
 ];

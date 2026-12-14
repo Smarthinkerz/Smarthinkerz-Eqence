@@ -6,7 +6,7 @@ import SiteFooter from '../components/SiteFooter';
 import SiteNav from '../components/SiteNav';
 import DemoChat from '../components/DemoChat';
 import SiteChat from '../components/SiteChat';
-import { planCards } from '../lib/plans';
+import { planCards, planFeatureLines } from '../lib/plans';
 
 const HERO_BACKGROUND_VIDEO_URL = '/media/eqence-hero-mobile.mp4';
 const HOW_IT_WORKS_BACKGROUND_VIDEO_URL = '/media/eqence-how-it-works.mp4';
@@ -22,11 +22,7 @@ export default function Home({ section }: { section?: string; params?: unknown }
   // Admin → Front page → Home page: 'off' replaces both background videos with a plain background.
   // Until the setting has loaded the videos stay unmounted, so they never start and then vanish.
   const videosOff = !contentLoaded || setting('home.videos').toLowerCase() === 'off';
-  const planFeatures = (plan: (typeof pricingPlans)[number]) => [
-    `${plan.replies === -1 ? t('pricing.unlimited') : plan.replies.toLocaleString()} ${t('pricing.f.replies')}`,
-    `${plan.sources === -1 ? t('pricing.unlimited') : plan.sources} ${t(plan.sources === 1 ? 'pricing.f.source' : 'pricing.f.sources')}`,
-    t('pricing.f.included'),
-  ];
+  const planFeatures = (plan: (typeof pricingPlans)[number]) => planFeatureLines(plan, t);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   const howItWorksVideoRef = useRef<HTMLVideoElement>(null);
   const manuallyPausedVideos = useRef(new Set<BackgroundVideoId>());
