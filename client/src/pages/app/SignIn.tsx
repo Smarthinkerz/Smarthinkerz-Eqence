@@ -11,7 +11,7 @@ export default function SignIn() {
   const [, navigate] = useLocation();
   const params = new URLSearchParams(useSearch());
   const next = params.get('next')?.startsWith('/app') ? params.get('next')! : '/app';
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(params.get('mode') === 'up' ? 'up' : 'in');
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(params.get('mode') === 'up' ? 'up' : params.get('mode') === 'forgot' ? 'forgot' : 'in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,10 +23,15 @@ export default function SignIn() {
   // A message from one form (a wrong password, a sent link) does not belong to the next one.
   // The pressed link goes away with the old form, so focus moves to the new form's heading.
   const heading = useRef<HTMLHeadingElement>(null);
+  // The code step also ends here, so Back to sign in from it shows the password form again.
+  // A request still running for the old form is ignored when it returns (attempt changes).
   const switched = useRef(false);
+  const attempt = useRef(0);
   function switchMode(m: 'in' | 'up' | 'forgot') {
-    setMode(m); setError(''); setNotice('');
+    attempt.current++;
+    setMode(m); setError(''); setNotice(''); setNeedCode(false); setBusy(false);
     switched.current = true;
+    heading.current?.focus();
   }
   useEffect(() => {
     if (switched.current) heading.current?.focus();
@@ -36,25 +41,30 @@ export default function SignIn() {
     e.preventDefault();
     if (busy) return; // aria-disabled, not disabled: a disabled button drops keyboard focus
     setBusy(true); setError(''); setNotice('');
+    const mine = ++attempt.current;
     try {
       if (mode === 'in') {
         const r = await auth.signIn(email, password);
+        if (attempt.current !== mine) return;
         if (r?.twoFactorRedirect) { setNeedCode(true); return; }
         navigate(next);
       } else if (mode === 'up') {
         await auth.signUp(name, email, password);
+        if (attempt.current !== mine) return;
         setNotice('Check your email and click the confirmation link to finish creating your account.');
       } else {
         await auth.requestReset(email);
+        if (attempt.current !== mine) return;
         setNotice('If an account exists for that address, a reset link is on its way.');
       }
     } catch (err) {
+      if (attempt.current !== mine) return;
       const status = err instanceof ApiError ? err.status : 0;
       setError(status === 403 ? 'Please confirm your email first. We sent you a link when you signed up.'
         : status === 401 ? 'Email or password is incorrect.'
         : errorText(err, 'Something went wrong.'));
     } finally {
-      setBusy(false);
+      if (attempt.current === mine) setBusy(false);
     }
   }
 
@@ -92,11 +102,11 @@ export default function SignIn() {
           </button>
         </form>)}
         <div className="mt-5 text-sm text-gray-600 space-y-2">
-          {mode === 'in' && <>
+          {mode === 'in' && !needCode && <>
             <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('forgot')}>Forgot your password?</button>
             <p>New to Eqence? <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('up')}>Create an account</button></p>
           </>}
-          {mode !== 'in' && <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('in')}>Back to sign in</button>}
+          {(mode !== 'in' || needCode) && <button className="text-[#C41E3A] hover:underline" onClick={() => switchMode('in')}>Back to sign in</button>}
         </div>
       </div>
     </main>

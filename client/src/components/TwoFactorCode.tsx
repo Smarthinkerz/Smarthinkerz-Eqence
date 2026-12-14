@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { LiveText } from './LiveNote';
+import { codeErrorText } from '../lib/authErrors';
 
 const input = 'w-full px-4 py-2.5 rounded-lg border border-gray-200 text-gray-900 focus:border-[#C41E3A] focus:ring-2 focus:ring-[#C41E3A]/20 outline-none';
 
@@ -18,8 +19,8 @@ export default function TwoFactorCode({ onVerified }: { onVerified: () => void }
     try {
       await api(backup ? '/api/auth/two-factor/verify-backup-code' : '/api/auth/two-factor/verify-totp', { method: 'POST', body: { code: code.trim().replace(/\s/g, '') } });
       onVerified();
-    } catch {
-      setError(backup ? 'That backup code is not valid or was already used.' : 'That code did not match. Try the newest code from your app.');
+    } catch (err) {
+      setError(codeErrorText(err, backup));
     } finally { setBusy(false); }
   }
 
