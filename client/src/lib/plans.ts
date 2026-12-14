@@ -27,3 +27,24 @@ export function planCards(ladder: Plan[] = SITE_LADDER): PlanCard[] {
 export function lowestMonthlyUsd(ladder: Plan[] = SITE_LADDER): number {
   return Math.min(...ladder.filter((p) => !p.contactOnly).map((p) => p.monthlyUsd));
 }
+
+const num = (v: number) => v.toLocaleString('en-US');
+
+/**
+ * The three feature lines on a plan card, in the visitor's language.
+ * "Unlimited" lines have their own keys so each language can order the words itself
+ * (Arabic puts "unlimited" after the noun and agrees with it; Japanese drops the counter 件).
+ * One source has its own key because Arabic says "one connected source" without the digit.
+ * Numbers always use Latin digits with a comma, the same as the prices next to them.
+ */
+export function planFeatureLines(plan: PlanCard, t: (key: string) => string): string[] {
+  const replies = plan.replies === -1
+    ? t('pricing.f.replies_unlimited')
+    : `${num(plan.replies)} ${t('pricing.f.replies')}`;
+  const sources = plan.sources === -1
+    ? t('pricing.f.sources_unlimited')
+    : plan.sources === 1
+      ? t('pricing.f.source_one')
+      : `${num(plan.sources)} ${t('pricing.f.sources')}`;
+  return [replies, sources, t('pricing.f.included')];
+}
