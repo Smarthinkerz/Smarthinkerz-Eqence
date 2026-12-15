@@ -11,7 +11,7 @@ const MAIL = 'reply@smarthinkerz.com';
 const mailto = (subject: string, body = '') =>
   `mailto:${MAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
 
-function InfoLayout({ title, children }: { title: string; children: React.ReactNode }) {
+export function InfoLayout({ title, children }: { title: string; children: React.ReactNode }) {
   useEffect(() => { document.title = `${title} | Eqence`; }, [title]);
   return (
     <div className="min-h-screen bg-white">
