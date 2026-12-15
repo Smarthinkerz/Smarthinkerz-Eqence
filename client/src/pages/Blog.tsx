@@ -10,6 +10,7 @@ import SiteFooter from '../components/SiteFooter';
 import SiteNav from '../components/SiteNav';
 import { useI18n } from '../contexts/I18nContext';
 import { API_URL } from '../lib/api';
+import { blogDate } from '../lib/blogDate';
 
 interface PostCard {
   slug: string; titleEn: string; titleAr: string | null; excerptEn: string | null; excerptAr: string | null;
@@ -17,16 +18,37 @@ interface PostCard {
 }
 interface Post extends PostCard { bodyEn: string; bodyAr: string | null; metaTitle: string | null; metaDescription: string | null }
 
-const locale = (lang: string) => (lang === 'ar' ? 'ar' : lang === 'ja' ? 'ja-JP' : 'en-GB');
 const pick = (lang: string, en: string | null, ar: string | null) => (lang === 'ar' && ar ? ar : en ?? '');
 
 function Cover({ url, title }: { url: string | null; title: string }) {
   return url ? (
-    <img src={url} alt={title} loading="lazy" className="h-full w-full object-cover" />
+    <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
   ) : (
-    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#C41E3A] to-[#7a1324] text-5xl font-black text-white/90">
+    <div aria-hidden="true" className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#C41E3A] to-[#7a1324] text-5xl font-black text-white/90">
       {title.trim().charAt(0) || 'E'}
     </div>
+  );
+}
+
+// One link per card: the title link stretches over the whole card, so a click anywhere opens
+// the post while the keyboard and screen readers meet it once, not three times.
+export function BlogCard({ post: p }: { post: PostCard }) {
+  const { t, language } = useI18n();
+  const title = pick(language, p.titleEn, p.titleAr);
+  return (
+    <article className="relative flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-lg has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-[#C41E3A]">
+      <div className="aspect-[16/10] overflow-hidden bg-gray-100"><Cover url={p.coverUrl} title={title} /></div>
+      <div className="flex flex-1 flex-col p-6">
+        <span className="text-xs font-semibold uppercase tracking-wide text-[#C41E3A]">{blogDate(p.publishedAt, language)}</span>
+        <h3 className="mt-2 text-lg font-bold text-gray-900" dir="auto">
+          <Link href={`/blog/${p.slug}`} className="hover:text-[#C41E3A] after:absolute after:inset-0 after:content-['']">{title}</Link>
+        </h3>
+        <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-600 line-clamp-4" dir="auto">{pick(language, p.excerptEn, p.excerptAr)}</p>
+        <span aria-hidden="true" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#C41E3A]">
+          {t('blog.readmore')} <span>{language === 'ar' ? '←' : '→'}</span>
+        </span>
+      </div>
+    </article>
   );
 }
 
@@ -48,7 +70,7 @@ function Banner({ title, subtitle, image }: { title: string; subtitle?: string; 
 }
 
 export default function Blog() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const [posts, setPosts] = useState<PostCard[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -77,30 +99,11 @@ export default function Blog() {
             <p className="text-lg text-gray-600">{t('blog.section.subtitle')}</p>
           </div>
           {failed ? <div className="mx-auto max-w-xl"><LoadError message={t('blog.load_error')} onRetry={() => setAttempt((n) => n + 1)} retryLabel={t('blog.retry')} /></div>
-            : posts === null ? <p className="text-center text-gray-500">…</p>
+            : posts === null ? <p className="text-center text-gray-500">{t('blog.loading')}</p>
             : posts.length === 0 ? <p className="text-center text-gray-600">{t('blog.empty')}</p>
             : (
               <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                {posts.map((p) => {
-                  const title = pick(language, p.titleEn, p.titleAr);
-                  return (
-                    <article key={p.slug} className="flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-lg">
-                      <Link href={`/blog/${p.slug}`} className="block aspect-[16/10] overflow-hidden bg-gray-100"><Cover url={p.coverUrl} title={title} /></Link>
-                      <div className="flex flex-1 flex-col p-6">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-[#C41E3A]">
-                          {new Date(p.publishedAt).toLocaleDateString(locale(language), { month: 'long', year: 'numeric' })}
-                        </span>
-                        <h3 className="mt-2 text-lg font-bold text-gray-900" dir="auto">
-                          <Link href={`/blog/${p.slug}`} className="hover:text-[#C41E3A]">{title}</Link>
-                        </h3>
-                        <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-600 line-clamp-4" dir="auto">{pick(language, p.excerptEn, p.excerptAr)}</p>
-                        <Link href={`/blog/${p.slug}`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#C41E3A] hover:underline">
-                          {t('blog.readmore')} <span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span>
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
+                {posts.map((p) => <BlogCard key={p.slug} post={p} />)}
               </div>
             )}
         </div>
@@ -157,7 +160,7 @@ export function BlogPost() {
               <Link href="/blog" className="mt-4 inline-block text-[#C41E3A] hover:underline">{t('blog.back')}</Link>
             </div>
           </>
-        ) : post === undefined ? <div className="mt-40 text-center text-gray-500">…</div>
+        ) : post === undefined ? <div className="mt-40 text-center text-gray-500">{t('blog.loading')}</div>
         : post === null ? (
           <>
             <Banner title={t('blog.hero.title')} />
@@ -168,7 +171,7 @@ export function BlogPost() {
           </>
         ) : (
           <>
-            <Banner title={title} subtitle={new Date(post.publishedAt).toLocaleDateString(locale(language), { day: 'numeric', month: 'long', year: 'numeric' })} />
+            <Banner title={title} subtitle={blogDate(post.publishedAt, language, true)} />
             <section className="section-padding">
               <div className="mx-auto max-w-[800px] px-4">
                 {post.coverUrl && <img src={post.coverUrl} alt={title} className="mb-8 w-full rounded-xl" />}
