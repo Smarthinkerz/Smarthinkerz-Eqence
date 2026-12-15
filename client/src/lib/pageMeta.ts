@@ -2,7 +2,7 @@
 // tags and robots. The first load already carries these from the prerendered HTML.
 import { useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { metaFor, PAGES, SITE_URL } from '../content/seo';
+import { LEGAL_PAGES, metaFor, PAGES, SITE_URL } from '../content/seo';
 
 function setMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -72,14 +72,14 @@ export function usePageMeta() {
     if (app) document.title = app;
     // Info pages and the blog set a title in the visitor's language themselves; the home
     // and pricing views have no title of their own, so theirs is set here.
-    const page = PAGES.find((p) => p.path === path);
+    const page = [...PAGES, ...LEGAL_PAGES].find((p) => p.path === path);
     if (page) {
       if (path === '/' || path === '/pricing') document.title = page.title;
       setMeta('name', 'description', page.description);
       setMeta('property', 'og:title', page.title);
       setMeta('property', 'og:description', page.description);
     } else if (!path.startsWith('/blog/')) {
-      // Legal pages, the app and unknown addresses: do not keep the last page's description.
+      // The app and unknown addresses: do not keep the last page's description.
       // (A blog post sets its own once it has loaded.)
       const { description } = metaFor(path);
       setMeta('name', 'description', description);
