@@ -39,7 +39,11 @@ export default function SiteNav() {
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#C41E3A] focus:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-200">
       {t('nav.skip')}
     </a>
-    <nav className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b border-gray-100 z-50">
+    <nav
+      className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-b border-gray-100 z-50"
+      // Tabbing out of the bar closes the panel, so it does not cover the focused page content.
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    >
       <div className="container relative flex items-center justify-between h-16 gap-3">
         <div className="flex items-center gap-8 min-w-0">
           <Link href="/" className="text-2xl font-bold text-[#C41E3A]">Eqence</Link>
@@ -47,7 +51,7 @@ export default function SiteNav() {
             <a href={section('features')} className={link}>{t('nav.features')}</a>
             <a href={section('how-it-works')} className={link}>{t('howit.title')}</a>
             <a href={section('pricing')} className={link}>{t('nav.pricing')}</a>
-            <Link href="/blog" className={blogActive ? 'text-sm font-semibold text-[#C41E3A]' : link}>{t('nav.blog')}</Link>
+            <Link href="/blog" aria-current={blogActive ? 'page' : undefined} className={blogActive ? 'text-sm font-semibold text-[#C41E3A]' : link}>{t('nav.blog')}</Link>
           </div>
         </div>
         {onHome && (
