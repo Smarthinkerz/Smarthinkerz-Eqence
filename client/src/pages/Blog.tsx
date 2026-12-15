@@ -11,6 +11,7 @@ import SiteNav from '../components/SiteNav';
 import { useI18n } from '../contexts/I18nContext';
 import { API_URL } from '../lib/api';
 import { blogDate } from '../lib/blogDate';
+import { useNoIndex } from '../lib/pageMeta';
 
 interface PostCard {
   slug: string; titleEn: string; titleAr: string | null; excerptEn: string | null; excerptAr: string | null;
@@ -135,6 +136,11 @@ export function BlogPost() {
       .catch(() => { if (!stale) setFailed(true); });
     return () => { stale = true; };
   }, [params?.slug, attempt]);
+
+  // A post that does not exist: say so in the tab and keep the address out of search results.
+  const missing = post === null && !failed;
+  useNoIndex(missing);
+  useEffect(() => { if (missing) document.title = `${t('notfound.title')} | Eqence`; }, [missing, t]);
 
   const title = post ? pick(language, post.titleEn, post.titleAr) : '';
   useEffect(() => {

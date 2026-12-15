@@ -14,6 +14,31 @@ function setMeta(attr: 'name' | 'property', key: string, content: string) {
   el.content = content;
 }
 
+// Pages on screen that asked not to be indexed. A page's own effect runs before the one in
+// usePageMeta (children first), so both read this count instead of overwriting each other.
+let noIndexPages = 0;
+
+export function robotsFor(path: string, missing: boolean): string {
+  // The signed-in app is private to each merchant: never index it.
+  if (path === '/app' || path.startsWith('/app/')) return 'noindex, nofollow';
+  return missing ? 'noindex, follow' : 'index, follow';
+}
+
+function applyRobots() {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  setMeta('name', 'robots', robotsFor(path, noIndexPages > 0));
+}
+
+/** Keeps a page that does not exist out of search results while `active`. */
+export function useNoIndex(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    noIndexPages += 1;
+    applyRobots();
+    return () => { noIndexPages -= 1; applyRobots(); };
+  }, [active]);
+}
+
 export function usePageMeta() {
   const [location] = useLocation();
   useEffect(() => {
@@ -26,8 +51,7 @@ export function usePageMeta() {
     }
     canonical.href = `${SITE_URL}${path === '/' ? '/' : path}`;
     setMeta('property', 'og:url', canonical.href);
-    // The signed-in app is private to each merchant: never index it.
-    setMeta('name', 'robots', path.startsWith('/app') ? 'noindex, nofollow' : 'index, follow');
+    applyRobots();
     // Info pages and the blog set a title in the visitor's language themselves; the home
     // and pricing views have no title of their own, so theirs is set here.
     const page = PAGES.find((p) => p.path === path);

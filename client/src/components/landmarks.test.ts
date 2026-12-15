@@ -34,6 +34,7 @@ const pages: [string, React.ComponentType, string][] = [
   ['Demo', Demo, '/demo'],
   ['FAQ', Faq, '/faq'],
   ['Privacy', Legal, '/privacy'],
+  ['Page not found', NotFound, '/nope'],
 ];
 
 for (const [name, page, path] of pages) {
@@ -48,10 +49,6 @@ for (const [name, page, path] of pages) {
     assert.equal(count(html, /<h4\b/g), 0, 'footer titles do not skip from h2 to h4');
   });
 }
-
-test('the 404 page is a main landmark', () => {
-  assert.equal(count(render(NotFound, '/nope'), /<main\b/g), 1);
-});
 
 test('the skip link is translated in every site language', () => {
   for (const [lang, strings] of Object.entries(translations)) {
