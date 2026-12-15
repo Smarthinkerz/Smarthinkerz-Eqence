@@ -13,12 +13,15 @@
  *
  * All copy comes from the site's own sources (client/src/contexts/I18nContext.tsx,
  * client/src/content/faq.ts and seo.ts, packages/core/src/pricing.ts), loaded through
- * Vite so the browser and the crawlers read the same words. Published blog posts are
- * fetched from the API when it answers; if it does not, the build continues without them.
+ * Vite so the browser and the crawlers read the same words. Published blog posts
+ * and the legal text are fetched from the API when it answers; if it does not, the build
+ * continues without them.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,11 +37,13 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
   logLevel: 'error',
 });
-let seo, faqMod, i18n;
+let seo, faqMod, i18n, legalMod, Markdown;
 try {
   seo = await vite.ssrLoadModule('/src/content/seo.ts');
   faqMod = await vite.ssrLoadModule('/src/content/faq.ts');
   i18n = await vite.ssrLoadModule('/src/contexts/I18nContext.tsx');
+  legalMod = await vite.ssrLoadModule('/src/content/legal.ts');
+  Markdown = (await vite.ssrLoadModule('/src/components/Markdown.tsx')).default;
 } finally {
   await vite.close();
 }
@@ -174,30 +179,8 @@ async function getJson(url) {
   } finally { clearTimeout(timer); }
 }
 
-// Markdown from the blog editor, as plain semantic HTML: headings, lists and paragraphs.
-function markdownToHtml(md) {
-  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  const out = [];
-  let list = null;
-  const flush = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
-  for (const block of String(md || '').split(/\n{2,}/)) {
-    for (const line of block.split('\n')) {
-      const s = line.trim();
-      if (!s) continue;
-      const h = s.match(/^(#{2,4})\s+(.*)$/);
-      const ul = s.match(/^[-*]\s+(.*)$/);
-      const ol = s.match(/^\d+[.)]\s+(.*)$/);
-      if (h) { flush(); out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); }
-      else if (ul || ol) {
-        const tag = ul ? 'ul' : 'ol';
-        if (!list || list.tag !== tag) { flush(); list = { tag, items: [] }; }
-        list.items.push((ul || ol)[1]);
-      } else { flush(); out.push(`<p>${inline(s)}</p>`); }
-    }
-    flush();
-  }
-  return out.join('');
-}
+// Markdown from the admin, rendered by the site's own component so both read the same.
+const markdownToHtml = (md, dir) => renderToStaticMarkup(createElement(Markdown, { source: String(md || ''), dir }));
 
 let posts = [];
 try {
@@ -232,12 +215,28 @@ for (const summary of posts) {
     page({
       urlPath, title, description, type: 'article', jsonLd: [organizationLd(), websiteLd(), article],
       body: `<article><h1>${esc(post.titleEn)}</h1>${post.publishedAt ? `<p><time datetime="${esc(post.publishedAt)}">${esc(String(post.publishedAt).slice(0, 10))}</time></p>` : ''}${markdownToHtml(post.bodyEn)}`
-        + (post.titleAr && post.bodyAr ? `<div lang="ar" dir="rtl"><h2>${esc(post.titleAr)}</h2>${markdownToHtml(post.bodyAr)}</div>` : '') + '</article>',
+        + (post.titleAr && post.bodyAr ? `<div lang="ar" dir="rtl"><h2>${esc(post.titleAr)}</h2>${markdownToHtml(post.bodyAr, 'rtl')}</div>` : '') + '</article>',
     });
     postUrls.push({ loc: `${SITE_URL}${urlPath}`, lastmod: post.publishedAt ? String(post.publishedAt).slice(0, 10) : null });
   } catch (err) {
     console.warn(`prerender: blog post ${summary.slug} skipped (${err.message})`);
   }
+}
+
+/* ── privacy and terms, from the admin's text when the API answers ── */
+const legalUrls = [];
+try {
+  const { overrides } = await getJson(`${API_URL}/api/content`);
+  for (const doc of legalMod.legalPages(overrides, i18n.translations)) {
+    page({
+      urlPath: doc.path, title: doc.title, description: doc.description, jsonLd: structuredDataFor(doc.path),
+      body: `<h1>${esc(doc.heading)}</h1>${markdownToHtml(doc.en)}`
+        + (doc.ar ? `<div lang="ar" dir="rtl"><h2>${esc(doc.ar.heading)}</h2>${markdownToHtml(doc.ar.body, 'rtl')}</div>` : ''),
+    });
+    legalUrls.push({ loc: `${SITE_URL}${doc.path}`, lastmod: null });
+  }
+} catch (err) {
+  console.warn(`prerender: legal pages not included (${API_URL}/api/content: ${err.message})`);
 }
 
 /* ── robots.txt, sitemap.xml, llms.txt ── */
@@ -255,7 +254,7 @@ fs.writeFileSync(path.join(DIST, 'robots.txt'), [
 ].join('\n'));
 
 const staticUrls = PAGES.map((p) => ({ loc: `${SITE_URL}${p.path === '/' ? '/' : p.path}`, lastmod: null }));
-fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...staticUrls, ...postUrls]
+fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...staticUrls, ...legalUrls, ...postUrls]
   .map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(u.lastmod)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 
 const llms = [
@@ -286,4 +285,4 @@ const llms = [
 ].join('\n');
 fs.writeFileSync(path.join(DIST, 'llms.txt'), llms);
 
-console.log(`prerender: ${written.length} pages, ${postUrls.length} blog posts, robots.txt, sitemap.xml, llms.txt, spa.html`);
+console.log(`prerender: ${written.length} pages, ${legalUrls.length} legal pages, ${postUrls.length} blog posts, robots.txt, sitemap.xml, llms.txt, spa.html`);

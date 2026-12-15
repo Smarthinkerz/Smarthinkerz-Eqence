@@ -26,9 +26,16 @@ export const PAGES: PageMeta[] = [
   { path: '/blog', title: 'Blog | Eqence', description: 'Guides and news on managing product reviews for Shopify stores, in Arabic and English.' },
 ];
 
+// Kept apart from PAGES: their text lives in the admin, so the build lists them in the
+// sitemap only when it could read that text.
+export const LEGAL_PAGES: PageMeta[] = [
+  { path: '/privacy', title: 'Privacy Policy | Eqence', description: 'The Eqence privacy policy: what information Eqence collects, how it is used, and the choices you have.' },
+  { path: '/terms', title: 'Terms of Service | Eqence', description: 'The Terms of Service that govern your use of Eqence, provided by SmarThinkerz.' },
+];
+
 export function metaFor(path: string): PageMeta {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
-  return PAGES.find((p) => p.path === clean) ?? { path: clean, title: PAGES[0].title, description: DEFAULT_DESCRIPTION };
+  return [...PAGES, ...LEGAL_PAGES].find((p) => p.path === clean) ?? { path: clean, title: PAGES[0].title, description: DEFAULT_DESCRIPTION };
 }
 
 export const organizationLd = () => ({
