@@ -4,6 +4,7 @@
 // Arabic fields when a post has them, otherwise the English text.
 import { useEffect, useState } from 'react';
 import { Link, useRoute } from 'wouter';
+import LoadError from '../components/LoadError';
 import Markdown from '../components/Markdown';
 import SiteFooter from '../components/SiteFooter';
 import SiteNav from '../components/SiteNav';
@@ -50,11 +51,19 @@ export default function Blog() {
   const { t, language } = useI18n();
   const [posts, setPosts] = useState<PostCard[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  useEffect(() => { document.title = `${t('blog.hero.title')} | Eqence`; }, [t]);
+  // A server error is a failed load, not an empty blog.
   useEffect(() => {
-    document.title = `${t('blog.hero.title')} | Eqence`;
-    fetch(`${API_URL}/api/blog`).then((r) => r.json()).then((j) => setPosts(j.posts ?? [])).catch(() => setFailed(true));
-  }, [t]);
+    let stale = false;
+    setFailed(false);
+    fetch(`${API_URL}/api/blog`)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((j) => { if (!stale) setPosts(j.posts ?? []); })
+      .catch(() => { if (!stale) setFailed(true); });
+    return () => { stale = true; };
+  }, [attempt]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -67,11 +76,12 @@ export default function Blog() {
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">{t('blog.section.title')}</h2>
             <p className="text-lg text-gray-600">{t('blog.section.subtitle')}</p>
           </div>
-          {posts === null && !failed ? <p className="text-center text-gray-500">…</p>
-            : failed || posts!.length === 0 ? <p className="text-center text-gray-600">{t('blog.empty')}</p>
+          {failed ? <div className="mx-auto max-w-xl"><LoadError message={t('blog.load_error')} onRetry={() => setAttempt((n) => n + 1)} retryLabel={t('blog.retry')} /></div>
+            : posts === null ? <p className="text-center text-gray-500">…</p>
+            : posts.length === 0 ? <p className="text-center text-gray-600">{t('blog.empty')}</p>
             : (
               <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                {posts!.map((p) => {
+                {posts.map((p) => {
                   const title = pick(language, p.titleEn, p.titleAr);
                   return (
                     <article key={p.slug} className="flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-lg">
@@ -105,12 +115,23 @@ export function BlogPost() {
   const { t, language } = useI18n();
   const [, params] = useRoute('/blog/:slug');
   const [post, setPost] = useState<Post | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  // Only a 404 means the post does not exist; anything else is a failed load.
   useEffect(() => {
-    setPost(undefined);
+    let stale = false;
+    setPost(undefined); setFailed(false);
     fetch(`${API_URL}/api/blog/${encodeURIComponent(params?.slug ?? '')}`)
-      .then((r) => (r.ok ? r.json() : null)).then((j) => setPost(j?.post ?? null)).catch(() => setPost(null));
-  }, [params?.slug]);
+      .then((r) => {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((j) => { if (!stale) setPost(j?.post ?? null); })
+      .catch(() => { if (!stale) setFailed(true); });
+    return () => { stale = true; };
+  }, [params?.slug, attempt]);
 
   const title = post ? pick(language, post.titleEn, post.titleAr) : '';
   useEffect(() => {
@@ -128,7 +149,15 @@ export function BlogPost() {
     <div className="min-h-screen bg-white">
       <SiteNav />
       <main id="main" tabIndex={-1} className="outline-none">
-      {post === undefined ? <div className="mt-40 text-center text-gray-500">…</div>
+      {failed ? (
+          <>
+            <Banner title={t('blog.hero.title')} />
+            <div className="container max-w-xl py-16">
+              <LoadError message={t('blog.load_error')} onRetry={() => setAttempt((n) => n + 1)} retryLabel={t('blog.retry')} />
+              <Link href="/blog" className="mt-4 inline-block text-[#C41E3A] hover:underline">{t('blog.back')}</Link>
+            </div>
+          </>
+        ) : post === undefined ? <div className="mt-40 text-center text-gray-500">…</div>
         : post === null ? (
           <>
             <Banner title={t('blog.hero.title')} />
