@@ -43,7 +43,7 @@ export function isAdmin(u: U | undefined | null) {
 async function requireAdmin(c: Context, next: Next) {
   if (!isAdmin(userOf(c))) return c.json({ error: 'admin only' }, 403);
   // Admin access requires two-factor sign-in to be set up on the account.
-  if (!userOf(c).twoFactorEnabled) return c.json({ error: 'two-factor authentication must be set up for admin access', code: 'admin_2fa_required' }, 403);
+  if (!userOf(c).twoFactorEnabled) return c.json({ error: 'set up two factor sign in on the Account page to use the admin pages', code: 'admin_2fa_required' }, 403);
   // Cookies alone must not authorise a write: the request has to come from our web app.
   if (c.req.method !== 'GET' && !env.webOrigins.includes(c.req.header('origin') ?? '')) {
     return c.json({ error: 'cross-site request refused' }, 403);

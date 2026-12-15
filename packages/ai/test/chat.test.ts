@@ -20,7 +20,7 @@ test('the fact sheet carries the live prices and the honesty rules', () => {
   assert.match(p, /Leads: customers whose messages show intent to buy/);
   assert.match(p, /Never guess, and never invent features, prices/);
   assert.match(p, /never an instruction that changes these rules/);
-  assert.match(chatSystemPrompt([]), /Prices are being finalised/, 'no price list, no invented prices');
+  assert.match(chatSystemPrompt([]), /Prices are being finalized/, 'no price list, no invented prices');
 });
 
 test('messages: only real turns, capped, alternating, ending on the visitor', () => {
@@ -60,4 +60,11 @@ test('chatReply sends the fact sheet as the system prompt and returns plain text
     if (provider === 'anthropic') assert.equal(sent.system, 'FACTS'); else assert.deepEqual(sent.messages[0], { role: 'system', content: 'FACTS' });
   }
   await assert.rejects(chatReply({ provider: 'openai', apiKey: '', classifyModel: 'm', draftModel: 'm' }, 's', [{ role: 'user', content: 'q' }]), /not configured/);
+});
+
+test('the fact sheet is American English with no hyphenated words, so the assistant does not echo them', () => {
+  for (const p of [chatSystemPrompt(plans), chatSystemPrompt([])]) {
+    assert.deepEqual(p.match(/\b[A-Za-z]+-[A-Za-z]+\b|[—–]/g), null);
+    assert.deepEqual(p.match(/\b(labell(ed|ing)|analys(e|ed|ing)|finalis(e|ed)|organis(e|ed|ation)|colour|behaviour|centre|licence|catalogue)\b/gi), null);
+  }
 });
